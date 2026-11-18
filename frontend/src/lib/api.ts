@@ -39,6 +39,8 @@ import type {
 } from "../types/positions";
 import type { TradePlan } from "../types/plan";
 import type { AlertRunResponse, AlertsResponse, Brief, Regime } from "../types/brief";
+import type { RuleSignalsResponse, RulesSummary } from "../types/rules";
+import type { Review, ReviewSendResponse } from "../types/review";
 
 /** Error carrying the HTTP status and the raw `detail` payload (which may be
     an object, e.g. the analyze budget refusal). `message` is always a
@@ -289,4 +291,14 @@ export const api = {
   testChannel: (channel: "telegram" | "email") =>
     post<{ channel: string; status: string }>(`/api/alerts/test/${channel}`, {}),
   regime: (force = false) => get<Regime>(`/api/regime${force ? "?force=true" : ""}`),
+
+  // ── Rule strategies + weekly review (M5/M6, zero LLM) ─────────────────
+  rulesSummary: () => get<RulesSummary>("/api/strategies/summary?curves=true"),
+  ruleSignals: (tickers?: string[]) =>
+    get<RuleSignalsResponse>(
+      `/api/strategies/signals${tickers && tickers.length ? `?tickers=${encodeURIComponent(tickers.join(","))}` : ""}`,
+    ),
+  review: (asOf?: string) => get<Review>(`/api/review${asOf ? `?as_of=${asOf}` : ""}`),
+  /** Always a dry run from the UI: composes the weekly message, sends nothing. */
+  reviewDryRun: () => post<ReviewSendResponse>("/api/review/send?dry_run=true", {}),
 };

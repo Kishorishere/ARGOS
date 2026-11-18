@@ -8,16 +8,20 @@ import Ticker from "./views/Ticker";
 import Analytics from "./views/Analytics";
 import Positions from "./views/Positions";
 import Settings from "./views/Settings";
+import Rules from "./views/Rules";
+import Review from "./views/Review";
 import CostChip from "./components/CostChip";
 import AlertsInbox from "./components/AlertsInbox";
 import RegimeStrip from "./components/RegimeStrip";
 
-/* Trader desk: Brief (landing) · Watchlist · Positions · Analytics · Settings,
+/* Trader desk: Brief (landing) · Watchlist · Positions · Rules · Review · Analytics · Settings,
    with the market regime strip, alerts inbox and cost meter in the header. */
 const NAV = [
   { to: "/", label: "Brief", glyph: "☀", end: true },
   { to: "/watchlist", label: "Watchlist", glyph: "▦", end: true },
   { to: "/positions", label: "Positions", glyph: "▤", end: true },
+  { to: "/rules", label: "Rules", glyph: "≡", end: true },
+  { to: "/review", label: "Review", glyph: "↺", end: true },
   { to: "/analytics", label: "Analytics", glyph: "◫", end: true },
   { to: "/settings", label: "Settings", glyph: "⚙", end: true },
 ] as const;
@@ -74,19 +78,19 @@ export default function App() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-void">
-      <header className="flex items-center gap-6 border-b border-hairline bg-panel px-4 py-2">
-        <div className="flex items-baseline gap-2">
+      <header className="flex items-center gap-4 border-b border-hairline bg-panel px-4 py-2">
+        <div className="flex shrink-0 items-baseline gap-2 whitespace-nowrap">
           <span className="text-[15px] font-bold tracking-[0.3em] text-ink">ARGOS</span>
-          <span className="text-[10px] tracking-[0.35em] text-faint uppercase">research desk</span>
+          <span className="hidden text-[10px] tracking-[0.35em] text-faint uppercase 2xl:inline">research desk</span>
         </div>
-        <nav className="flex gap-1">
+        <nav className="flex shrink-0 gap-1">
           {NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `border px-3 py-1 text-[11px] tracking-[0.15em] uppercase transition-colors ${
+                `whitespace-nowrap border px-2 py-1 text-[11px] tracking-[0.12em] uppercase transition-colors ${
                   isActive
                     ? "border-bull/50 bg-bull/10 text-bull"
                     : "border-hairline text-dim hover:border-hairline-2 hover:text-ink"
@@ -100,7 +104,7 @@ export default function App() {
         </nav>
         {sysErr && <span className="text-[10px] tracking-widest text-bear uppercase">api: {sysErr}</span>}
         <RegimeStrip />
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
           <AlertsInbox />
           <CostChip />
         </span>
@@ -114,6 +118,8 @@ export default function App() {
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/positions" element={<Positions />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/rules" element={<Rules />} />
+          <Route path="/review" element={<Review />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

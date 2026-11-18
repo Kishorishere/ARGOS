@@ -295,11 +295,20 @@ export interface LedgerRow {
   correct_5: boolean | null;
 }
 
+export interface LedgerSourceHorizon extends LedgerHorizon {
+  n_realized_all?: number;
+  n_hold?: number;
+  mean_ret_on_hold?: number | null;
+}
+
 export interface LedgerSummary {
   n_total: number;
   n_scored: number;
   by_horizon: Record<string, LedgerHorizon>;
   rows: LedgerRow[];
+  /** committee vs rule:<name> (forward rule signals) */
+  by_source?: Record<string, { n_total: number; by_horizon: Record<string, LedgerSourceHorizon> }>;
+  rule_rows?: (LedgerRow & { source?: string })[];
 }
 
 export interface AbstentionRow {

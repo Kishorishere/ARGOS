@@ -124,6 +124,49 @@ export default function ForwardLedger() {
               </tbody>
             </table>
 
+            {data.by_source && Object.keys(data.by_source).length > 0 && (
+              <div>
+                <div className="label-micro mb-1 text-faint">
+                  by source · committee vs mechanical rules (forward, same scoring)
+                </div>
+                <table className="w-full text-[12px] tabular-nums">
+                  <thead>
+                    <tr className="label-micro text-faint">
+                      <th className="py-1 text-left font-normal">source</th>
+                      <th className="text-right font-normal">records</th>
+                      {HORIZONS.map((h) => (
+                        <th key={h} className="text-right font-normal">
+                          {h}d n · hit · base
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(data.by_source)
+                      .sort(([a], [b]) => (a === "committee" ? -1 : b === "committee" ? 1 : a < b ? -1 : 1))
+                      .map(([src, v]) => (
+                        <tr key={src} className="border-t border-hairline/60">
+                          <td className="py-1 text-ink">{src}</td>
+                          <td className="text-right text-dim">{v.n_total}</td>
+                          {HORIZONS.map((h) => {
+                            const st = v.by_horizon?.[h];
+                            return (
+                              <td key={h} className="text-right text-dim">
+                                {st?.n ?? 0} · <span className="text-ink">{pctPlain(st?.hit_rate)}</span> ·{" "}
+                                {pctPlain(st?.base_rate)}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+                <div className="mt-1 text-[10px] text-faint">
+                  Rule rows count a "long" day as a BUY call; hit rate is only meaningful next to the base rate.
+                </div>
+              </div>
+            )}
+
             <div className="max-h-[340px] overflow-y-auto border border-hairline">
               <table className="w-full text-[11.5px] tabular-nums">
                 <thead className="sticky top-0 bg-panel">
