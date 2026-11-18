@@ -3,15 +3,20 @@ import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { api } from "./lib/api";
 import type { SystemStatus } from "./types/api";
 import Dashboard from "./views/Dashboard";
+import Brief from "./views/Brief";
 import Ticker from "./views/Ticker";
 import Analytics from "./views/Analytics";
 import Positions from "./views/Positions";
 import Settings from "./views/Settings";
 import CostChip from "./components/CostChip";
+import AlertsInbox from "./components/AlertsInbox";
+import RegimeStrip from "./components/RegimeStrip";
 
-/* Phase E — two top-level views plus a running cost meter in the header. */
+/* Trader desk: Brief (landing) · Watchlist · Positions · Analytics · Settings,
+   with the market regime strip, alerts inbox and cost meter in the header. */
 const NAV = [
-  { to: "/", label: "Dashboard", glyph: "▦", end: true },
+  { to: "/", label: "Brief", glyph: "☀", end: true },
+  { to: "/watchlist", label: "Watchlist", glyph: "▦", end: true },
   { to: "/positions", label: "Positions", glyph: "▤", end: true },
   { to: "/analytics", label: "Analytics", glyph: "◫", end: true },
   { to: "/settings", label: "Settings", glyph: "⚙", end: true },
@@ -94,14 +99,17 @@ export default function App() {
           ))}
         </nav>
         {sysErr && <span className="text-[10px] tracking-widest text-bear uppercase">api: {sysErr}</span>}
-        <span className="ml-auto">
+        <RegimeStrip />
+        <span className="ml-auto flex items-center gap-2">
+          <AlertsInbox />
           <CostChip />
         </span>
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Brief />} />
+          <Route path="/watchlist" element={<Dashboard />} />
           <Route path="/t/:ticker" element={<Ticker />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/positions" element={<Positions />} />

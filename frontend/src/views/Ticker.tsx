@@ -107,8 +107,8 @@ export default function Ticker() {
     <div className="flex flex-col">
       {/* Top strip */}
       <div className="flex items-center gap-4 border-b border-hairline bg-panel px-4 py-2">
-        <Link to="/" className="text-[11px] tracking-widest uppercase text-faint hover:text-ink">
-          ← dashboard
+        <Link to="/watchlist" className="text-[11px] tracking-widest uppercase text-faint hover:text-ink">
+          ← watchlist
         </Link>
         <div className="flex items-baseline gap-3">
           <span className="text-[18px] font-bold tracking-wider text-ink">{ticker}</span>

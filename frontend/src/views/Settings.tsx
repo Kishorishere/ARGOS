@@ -8,8 +8,41 @@ import type { Settings as S, SettingsResponse } from "../types/positions";
 import { Chip, Panel } from "../components/ui";
 import { Field } from "../components/Modal";
 import { BTN, BTN_PRIMARY, INPUT, parseNum } from "../lib/desk";
+import DryRunPreview from "../components/DryRunPreview";
 
 type Draft = Record<string, string>;
+
+/* Sends ONE short test message through a channel configured in .env. */
+function TestButton({ channel, configured }: { channel: "telegram" | "email"; configured: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  async function send() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.testChannel(channel);
+      setMsg({ ok: r.status === "sent", text: r.status });
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <span className="flex items-center gap-2">
+      <button
+        type="button"
+        className={`${BTN} min-w-[150px]`}
+        onClick={send}
+        disabled={!configured || busy}
+        title={configured ? `send a test ${channel} message` : `${channel} is not configured in .env`}
+      >
+        {busy ? "sending…" : `send test ${channel}`}
+      </button>
+      {msg && <span className={`text-[11px] ${msg.ok ? "text-bull" : "text-bear"}`}>{msg.text}</span>}
+    </span>
+  );
+}
 
 const PCT_FIELDS = ["risk_pct", "max_open_risk_pct", "max_sector_pct"] as const;
 const NUM_FIELDS = ["equity", "stop_atr_mult", "target_r", "trail_atr_mult", "time_stop_bars", "near_stop_r"] as const;
@@ -197,6 +230,22 @@ export default function Settings() {
             <code className="ml-1">TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_CHAT_ID</code> for Telegram;{" "}
             <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>, <code>SMTP_TO</code> for email
             (e.g. a Gmail app password). Restart the server after editing <code>.env</code>.
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {(["telegram", "email"] as const).map((ch) => (
+              <TestButton key={ch} channel={ch} configured={cfg[ch]} />
+            ))}
+            <DryRunPreview label="preview brief (dry run)" />
+          </div>
+          <div className="border border-hairline bg-panel-2 px-2 py-1.5 text-[11px] text-dim">
+            <div className="label-micro mb-1 text-faint">how to schedule</div>
+            Run once in PowerShell from the repo folder:
+            <code className="mt-1 block text-ink">powershell -ExecutionPolicy Bypass -File scripts\install_task_scheduler.ps1</code>
+            <span className="mt-1 block">
+              It runs every 30 minutes and decides in New York time what is due: the pre-open brief once between 08:30–09:29 ET and
+              the post-close brief once after 16:15 ET, on NYSE sessions only (holidays and weekends are skipped). Add{" "}
+              <code>-Remove</code> to uninstall.
+            </span>
           </div>
           <Field label="brief times (America/New_York, comma-separated HH:MM)">
             <input className={`${INPUT} w-64`} value={draft.brief_times_et} onChange={(e) => set("brief_times_et", e.target.value)} />

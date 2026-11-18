@@ -38,6 +38,7 @@ import type {
   SettingsResponse,
 } from "../types/positions";
 import type { TradePlan } from "../types/plan";
+import type { AlertRunResponse, AlertsResponse, Brief, Regime } from "../types/brief";
 
 /** Error carrying the HTTP status and the raw `detail` payload (which may be
     an object, e.g. the analyze budget refusal). `message` is always a
@@ -270,4 +271,22 @@ export const api = {
 
   // Force-refresh triggers (bypass the 15-min backend cache).
   triggersAllForce: () => get<TriggersIndex>("/api/triggers?force=1"),
+
+  // ── Trader desk: brief / alerts / regime ───────────────────────────────
+  brief: () => get<Brief>("/api/brief"),
+  alerts: (o: { since?: string; unacked?: boolean; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (o.since) q.set("since", o.since);
+    if (o.unacked) q.set("unacked", "true");
+    if (o.limit) q.set("limit", String(o.limit));
+    const s = q.toString();
+    return get<AlertsResponse>(`/api/alerts${s ? `?${s}` : ""}`);
+  },
+  ackAlert: (id: string) => post<{ acked: string }>(`/api/alerts/${encodeURIComponent(id)}/ack`, {}),
+  ackAllAlerts: () => post<{ acked: number }>("/api/alerts/ack-all", {}),
+  /** Always a dry run from the UI: computes the delivery text, sends/stores nothing. */
+  alertsDryRun: () => post<AlertRunResponse>("/api/alerts/run?dry_run=true", {}),
+  testChannel: (channel: "telegram" | "email") =>
+    post<{ channel: string; status: string }>(`/api/alerts/test/${channel}`, {}),
+  regime: (force = false) => get<Regime>(`/api/regime${force ? "?force=true" : ""}`),
 };
