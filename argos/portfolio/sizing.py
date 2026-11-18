@@ -8,8 +8,8 @@ edge (basis points move Kronos + composite bias imply), realized volatility
 
 Formula (fractional Kelly, capped by risk manager):
 
-    kelly_frac      = clip( edge_bps / (variance_bps + 1e-9), -1, 1 )
-    conviction_mult = geo_mean(|net_bias|/5, |kronos_dir|, agent_agreement)
+    kelly_frac      = μ_H / σ²_H   (decimal units — see compute_size)
+    conviction_mult = geo_mean(|net_bias|/5, agent_agreement[, |kronos_dir|])
     raw_size        = FRACTION_OF_KELLY * kelly_frac * conviction_mult
     final_size      = clip( raw_size, 0, min(risk_max, HARD_CAP) )
 
@@ -43,6 +43,10 @@ class SizingInputs:
     judge_confidence: float    # 0.5 = coin flip; higher = judge more sure
     judge_side: str            # "bull" | "bear" | "tie"
     risk_max_position_size: float
+    # Added with the units fix (defaults keep old call sites working):
+    realized_vol_20d_ann: float | None = None   # percent, e.g. 52.5
+    horizon_days: int = 5                       # intended hold
+    kronos_available: bool | None = None        # None → infer from inputs
 
 
 def _geo_mean(*xs: float) -> float:
@@ -80,51 +84,88 @@ def _agent_agreement(bull: float, bear: float, judge_side: str, judge_conf: floa
     return positive / magnitude
 
 
-def compute_size(inp: SizingInputs) -> dict[str, Any]:
-    """Kelly-fractional size + full breakdown for the journal.
+# Fixed-fractional risk: lose at most this share of equity if the stop hits.
+RISK_PER_TRADE = 0.01
+# Initial stop distance in ATRs (also written to the decision as stop_loss_pct).
+STOP_ATR_MULT = 2.0
 
-    Returns a dict with `size` (final position fraction) and every input
-    that went into it, so the journal has a full accounting.
+# Trading days per year (annualized vol → daily vol).
+TRADING_DAYS = 252
+# For roughly normal daily returns, mean true range ≈ 1.4 × daily σ.
+ATR_TO_SIGMA = 1.4
+# A composite-bias / Kronos edge is a short-lived signal: we let it
+# accumulate for at most this many days of the intended hold.
+EDGE_PERSIST_DAYS = 5
+
+
+def compute_size(inp: SizingInputs) -> dict[str, Any]:
+    """Fractional-Kelly size + full breakdown for the journal.
+
+    Units (the bug this replaces): Kelly is f* = μ/σ² with μ and σ² in the
+    SAME decimal units. The old code divided an edge in percent by ATR% squared
+    (percent²), which understates f* by 100× — every BUY came out at
+    0.1–0.8% of capital.
+
+      σ_daily  = realized_vol_20d_ann / √252   (fallback ATR% / 1.4)
+      μ_H      = daily_edge × min(H, EDGE_PERSIST_DAYS)
+      σ²_H     = σ_daily² × H
+      f*       = μ_H / σ²_H
+      risk     = RISK_PER_TRADE / (STOP_ATR_MULT × ATR%)
+      size     = min(risk, FRACTION_OF_KELLY × f*) × conviction  → capped
+
+    When Kronos is unavailable it is dropped from BOTH the edge and the
+    conviction geo-mean (it used to enter as a 0.05 floor and crush size).
     """
     if inp.action == "hold":
         return {"size": 0.0, "reason": "hold action → no position"}
 
-    atr = max(inp.atr_pct or 1.0, MIN_ATR_PCT)  # % (e.g., 2.5 for 2.5%)
+    atr = max(inp.atr_pct or 1.0, MIN_ATR_PCT)  # percent
+    if inp.realized_vol_20d_ann and inp.realized_vol_20d_ann > 0:
+        sigma_d = inp.realized_vol_20d_ann / 100.0 / math.sqrt(TRADING_DAYS)
+        sigma_src = "realized_vol_20d"
+    else:
+        sigma_d = atr / 100.0 / ATR_TO_SIGMA
+        sigma_src = "atr_proxy"
+    H = max(1, int(inp.horizon_days or 5))
 
-    # ── Edge estimate (%) ──────────────────────────────────────────────
-    # Expected next-day return in PERCENT (not bps). Kept small (0.5% max)
-    # because we're mixing noisy composite bias with short-horizon Kronos.
-    #   bias contribution:  ±5 net_bias → ±0.5%
-    #   kronos direction:   ±1 → ±0.3%
-    #   kronos short_pct:   already in %, shrunk 50% (magnitude noisy).
-    bias_component = inp.net_bias_score * 0.1
-    kronos_component = inp.kronos_direction * 0.3
-    if inp.kronos_short_pct is not None:
-        kronos_component += inp.kronos_short_pct * 0.5
-    edge_pct = bias_component + kronos_component  # signed %
+    kronos_ok = inp.kronos_available
+    if kronos_ok is None:
+        kronos_ok = bool(inp.kronos_direction) or inp.kronos_short_pct is not None
 
-    # ── Variance estimate (%^2) ───────────────────────────────────────
-    # ATR% squared is a reasonable proxy for one-day return variance.
-    variance_pct2 = atr ** 2
+    # ── Daily edge (decimal) ─────────────────────────────────────────
+    #   bias: ±5 net_bias → ±0.5%/day ; Kronos: dir ±1 → ±0.3%, short_pct shrunk 50%
+    bias_component = inp.net_bias_score * 0.1            # percent
+    kronos_component = 0.0
+    if kronos_ok:
+        kronos_component = inp.kronos_direction * 0.3
+        if inp.kronos_short_pct is not None:
+            kronos_component += inp.kronos_short_pct * 0.5
+    edge_pct = bias_component + kronos_component          # percent per day
+    mu_h = (edge_pct / 100.0) * min(H, EDGE_PERSIST_DAYS)
+    var_h = (sigma_d ** 2) * H
 
-    # ── Signed Kelly ─────────────────────────────────────────────────
-    # Classic Kelly: f* = μ/σ² where both are in the same return-units.
-    kelly = edge_pct / (variance_pct2 + 1e-9)
-    if inp.action == "buy":
-        kelly_signed = max(kelly, 0.0)
-    else:  # sell
-        kelly_signed = max(-kelly, 0.0)
+    kelly = mu_h / (var_h + 1e-12)
+    kelly_signed = max(kelly, 0.0) if inp.action == "buy" else max(-kelly, 0.0)
 
     # ── Conviction multiplier ────────────────────────────────────────
     agreement = _agent_agreement(inp.bull_conf, inp.bear_conf,
                                  inp.judge_side, inp.judge_confidence, inp.action)
     bias_conv = min(abs(inp.net_bias_score) / 5.0, 1.0)
-    kronos_conv = abs(inp.kronos_direction)
-    conviction = _geo_mean(max(bias_conv, 0.05),
-                            max(kronos_conv, 0.05),
-                            max(agreement, 0.05))
+    parts = [max(bias_conv, 0.05), max(agreement, 0.05)]
+    if kronos_ok:
+        parts.append(max(abs(inp.kronos_direction), 0.05))
+    conviction = _geo_mean(*parts)
 
-    raw_size = FRACTION_OF_KELLY * kelly_signed * conviction
+    # ── Primary: fixed-fractional risk to an ATR stop, × conviction ───
+    # The composite→edge mapping above is NOT calibrated (audit 2026-11:
+    # no measured directional skill), so Kelly alone would size most trades
+    # at the hard cap. Kelly stays as an upper bound (and zeroes size when
+    # the edge points the wrong way); the trader-standard "risk 1% to the
+    # stop" rule sets the size.
+    stop_distance = STOP_ATR_MULT * atr / 100.0
+    risk_size = RISK_PER_TRADE / max(stop_distance, 1e-6)
+    kelly_cap = FRACTION_OF_KELLY * kelly_signed
+    raw_size = min(risk_size, kelly_cap) * conviction
 
     # ── Phase E adjustments ────────────────────────────────────────────
     # P20: drawdown circuit-breaker — scale entire size by DD state
@@ -144,11 +185,21 @@ def compute_size(inp: SizingInputs) -> dict[str, Any]:
     return {
         "size": round(final, 4),
         "edge_pct": round(edge_pct, 3),
-        "variance_pct2": round(variance_pct2, 3),
+        "variance_pct2": round((sigma_d * 100) ** 2, 3),
         "kelly_signed": round(kelly_signed, 4),
         "conviction_mult": round(conviction, 4),
         "agent_agreement": round(agreement, 4),
         "atr_pct_used": round(atr, 3),
+        "sigma_daily": round(sigma_d, 5),
+        "stop_distance_pct": round(stop_distance, 4),
+        "risk_per_trade": RISK_PER_TRADE,
+        "risk_size": round(risk_size, 4),
+        "kelly_cap": round(kelly_cap, 4),
+        "sigma_source": sigma_src,
+        "horizon_days": H,
+        "mu_horizon": round(mu_h, 5),
+        "var_horizon": round(var_h, 6),
+        "kronos_used": kronos_ok,
         "risk_cap": round(inp.risk_max_position_size, 4),
         "hard_cap": HARD_CAP,
         "fraction_of_kelly": FRACTION_OF_KELLY,
