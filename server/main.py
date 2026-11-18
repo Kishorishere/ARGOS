@@ -41,7 +41,10 @@ from server.routers import (  # noqa: E402
     decisions,
     journals,
     ledger,
+    positions,
+    settings,
     news,
+    plan,
     ohlcv,
     overrides,
     ownership,
@@ -96,6 +99,10 @@ app.include_router(news.router)          # GET /api/news/{ticker}
 # ── Trader evidence: analogs + forward ledger ───────────────────────────────
 app.include_router(analog.router)        # GET /api/analog/{ticker}
 app.include_router(ledger.router)        # GET /api/ledger/summary, POST /api/ledger/score
+# ── Trader desk ─────────────────────────────────────────────────────────────
+app.include_router(settings.router)      # GET/PUT /api/settings
+app.include_router(positions.router)     # /api/positions (CRUD, marks, import, export)
+app.include_router(plan.router)          # GET /api/plan/{ticker}
 
 # Serve the built frontend (npm run build) — added last so /api routes win.
 # SPA fallback: unknown non-/api GETs return index.html so deep links

@@ -179,6 +179,10 @@ def _portfolio_block(ticker: str) -> dict:
                     "avg_price": getattr(p, "avg_price", 0.0),
                     "market_price": getattr(p, "market_price", 0.0),
                     "market_value": mv,
+                    "entry_date": getattr(p, "entry_date", None),
+                    "stop": getattr(p, "stop", None),
+                    "target": getattr(p, "target", None),
+                    "bars_held": getattr(p, "bars_held", None),
                 }
                 break
         except Exception:  # noqa: BLE001

@@ -1,5 +1,9 @@
-"""Test-wide setup: never write to the real token-spend log and never
-enforce the real daily budget from inside the test suite."""
+"""Test-wide setup: never write to the real token-spend log, never enforce
+the real daily budget, and never read the user's real positions file."""
 import os
+import tempfile
 
 os.environ["ARGOS_SPEND_LOG_DISABLED"] = "1"
+# load_portfolio() honours $PAPER_PORTFOLIO_PATH first; a non-existent path
+# → empty portfolio, so graph tests are independent of data/positions.json.
+os.environ["PAPER_PORTFOLIO_PATH"] = os.path.join(tempfile.gettempdir(), "argos_test_no_portfolio.json")
