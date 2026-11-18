@@ -33,12 +33,14 @@ if str(REPO_ROOT) not in sys.path:
 load_dotenv(REPO_ROOT / ".env", override=True)
 
 from server.routers import (  # noqa: E402
+    analog,
     analytics,
     analyze,
     calibration,
     cost,
     decisions,
     journals,
+    ledger,
     news,
     ohlcv,
     overrides,
@@ -91,6 +93,9 @@ app.include_router(analytics.router)     # GET /api/analytics/abstention
 # ── Phase C ownership + news ────────────────────────────────────────────────
 app.include_router(ownership.router)     # GET /api/ownership/{ticker}
 app.include_router(news.router)          # GET /api/news/{ticker}
+# ── Trader evidence: analogs + forward ledger ───────────────────────────────
+app.include_router(analog.router)        # GET /api/analog/{ticker}
+app.include_router(ledger.router)        # GET /api/ledger/summary, POST /api/ledger/score
 
 # Serve the built frontend (npm run build) — added last so /api routes win.
 # SPA fallback: unknown non-/api GETs return index.html so deep links

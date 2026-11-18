@@ -1,0 +1,74 @@
+{
+  "question": "Does analog 5d p_up minus base rate rank next-5d returns?",
+  "start": "2016-01-01",
+  "end": "2025-10-31",
+  "k": 30,
+  "cadence": "weekly",
+  "per_ticker": {
+    "NVDA": {
+      "n": 513,
+      "rank_ic": 0.0677,
+      "rank_ic_ci95": [
+        -0.0285,
+        0.1499
+      ],
+      "n_strong": 166,
+      "hit_rate_strong": 0.488,
+      "always_up_rate": 0.6004,
+      "mean_realized_when_signal_pos": 0.01348,
+      "mean_realized_when_signal_neg": 0.01383
+    },
+    "TSLA": {
+      "n": 513,
+      "rank_ic": 0.0219,
+      "rank_ic_ci95": [
+        -0.0706,
+        0.1083
+      ],
+      "n_strong": 207,
+      "hit_rate_strong": 0.5024,
+      "always_up_rate": 0.5244,
+      "mean_realized_when_signal_pos": 0.0144,
+      "mean_realized_when_signal_neg": 0.00843
+    },
+    "ORCL": {
+      "n": 513,
+      "rank_ic": 0.0466,
+      "rank_ic_ci95": [
+        -0.0454,
+        0.1355
+      ],
+      "n_strong": 215,
+      "hit_rate_strong": 0.4698,
+      "always_up_rate": 0.5497,
+      "mean_realized_when_signal_pos": 0.00598,
+      "mean_realized_when_signal_neg": 0.00468
+    },
+    "KO": {
+      "n": 513,
+      "rank_ic": -0.0052,
+      "rank_ic_ci95": [
+        -0.0966,
+        0.0781
+      ],
+      "n_strong": 184,
+      "hit_rate_strong": 0.4946,
+      "always_up_rate": 0.54,
+      "mean_realized_when_signal_pos": 0.00158,
+      "mean_realized_when_signal_neg": 0.002
+    }
+  },
+  "pooled": {
+    "n": 2052,
+    "rank_ic": 0.0307,
+    "rank_ic_ci95": [
+      -0.011,
+      0.075
+    ],
+    "n_strong": 772,
+    "hit_rate_strong": 0.4883,
+    "always_up_rate": 0.5536,
+    "mean_realized_when_signal_pos": 0.00885,
+    "mean_realized_when_signal_neg": 0.00714
+  }
+}
