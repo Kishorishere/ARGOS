@@ -32,3 +32,6 @@ Return ONLY this JSON:
   "reasoning": "<max 200 words, cite specific indicators + values>",
   "new_stop_pct": <float 0..0.5 if action = tighten_stop or move_to_breakeven, else null>
 }}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company's later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.

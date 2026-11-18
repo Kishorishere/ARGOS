@@ -1,12 +1,9 @@
 """
 Fundamentals Analyst node.
 
-Reads fundamentals data (earnings, ratios, guidance) for the ticker,
-calls the LLM with Google Search grounding + structured output,
-and writes the signal to state.
-
-The LLM searches the web in real time for actual financial data —
-no stub, no hardcoded values.
+Feeds point-in-time fundamentals (SEC EDGAR XBRL for NASDAQ, the local
+store for NEPSE) to the LLM with structured output. Every number in the
+prompt is citable and was public on as_of_date.
 """
 
 from __future__ import annotations
@@ -25,7 +22,7 @@ PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "fundamentals_analyst.md"
 
 
 def _load_prompt() -> str:
-    return PROMPT_PATH.read_text()
+    return PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def _format_prompt(state: FuseState) -> str:
@@ -35,107 +32,112 @@ def _format_prompt(state: FuseState) -> str:
     )
 
 
+def _last_close(state: FuseState) -> float | None:
+    rows = (state.get("ohlcv_window") or {}).get("ohlcv") or []
+    try:
+        return float(rows[-1]["close"]) if rows else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _nepse_block(ticker: str) -> str:
+    """Structured NEPSE fundamentals from the local store (unchanged)."""
+    latest_report = latest_quarter(ticker)
+    if not latest_report:
+        return ""
+    f_score = compute_f_score(ticker)
+    rank = sector_rank(ticker)
+    block = (
+        f"## STRUCTURED FUNDAMENTALS (local store)\n"
+        f"Latest report: {latest_report.quarter} (sector: {latest_report.sector})\n"
+        f"[F1] EPS: NPR {latest_report.eps_npr}   ROE: {latest_report.roe_pct}%   "
+        f"ROA: {latest_report.roa_pct}%\n"
+        f"[F2] P/E: {latest_report.p_e_ratio}   P/B: {latest_report.p_b_ratio}\n"
+        f"[F3] NPL: {latest_report.npl_ratio_pct}%   CAR: {latest_report.cap_adequacy_pct}%\n"
+    )
+    if f_score:
+        block += (f"[F4] Piotroski-like F-score: {f_score['raw_score']}/"
+                  f"{f_score['max_possible']} → {f_score['grade'].upper()}\n")
+    if rank:
+        block += (
+            f"[F5] Sector rank composite: {rank['composite_score']}/100 "
+            f"({rank['grade']}) vs {rank['peers']} peers; "
+            f"ROE%ile {rank['roe_percentile']} / EPS%ile {rank['eps_percentile']} / "
+            f"growth%ile {rank['profit_growth_percentile']} / NPL%ile {rank['npl_percentile']}\n"
+        )
+    return block
+
+
 def fundamentals_node(state: FuseState) -> dict:
-    """Run the Fundamentals Analyst agent with Google Search grounding."""
+    """Fundamentals Analyst over point-in-time, citable data only.
+
+    NASDAQ: SEC EDGAR XBRL company facts filtered to filings made on or
+    before as_of_date (argos.fundamentals.us_xbrl). NEPSE: the local
+    structured store. No web search, no training-memory numbers.
+
+    With no data the node abstains WITHOUT an LLM call (neutral, 0.0) and
+    records why — that used to be where the model filled the silence with
+    year-old figures from memory.
+    """
+    from argos.market import is_nepse
+
     agent_name = "fundamentals"
     ticker = state["ticker"]
     as_of_date = state["as_of_date"]
     logger.info("Running %s for %s as of %s", agent_name, ticker, as_of_date)
 
-    # ── P8: pull structured fundamentals if we have them on file ──────
-    # When present, the LLM works from real numbers not grounded search.
-    # F-score and sector rank feed the reasoning directly.
-    latest_report = latest_quarter(ticker)
-    f_score = compute_f_score(ticker)
-    rank = sector_rank(ticker)
-    fundamentals_block = ""
-    if latest_report:
-        fundamentals_block = (
-            f"\n\n## STRUCTURED FUNDAMENTALS (from local store, not web search)\n"
-            f"Latest report: {latest_report.quarter} (sector: {latest_report.sector})\n"
-            f"  EPS: NPR {latest_report.eps_npr}   ROE: {latest_report.roe_pct}%   "
-            f"ROA: {latest_report.roa_pct}%\n"
-            f"  P/E: {latest_report.p_e_ratio}   P/B: {latest_report.p_b_ratio}\n"
-            f"  NPL: {latest_report.npl_ratio_pct}%   CAR: {latest_report.cap_adequacy_pct}%\n"
-        )
-        if f_score:
-            fundamentals_block += (
-                f"  **Piotroski-like F-score: {f_score['raw_score']}/{f_score['max_possible']}** "
-                f"→ **{f_score['grade'].upper()}**\n"
-            )
-        if rank:
-            fundamentals_block += (
-                f"  **Sector rank composite: {rank['composite_score']}/100 "
-                f"({rank['grade']}) vs {rank['peers']} peers**\n"
-                f"    ROE%ile {rank['roe_percentile']} / EPS%ile {rank['eps_percentile']} / "
-                f"growth%ile {rank['profit_growth_percentile']} / NPL%ile {rank['npl_percentile']}\n"
-            )
-        fundamentals_block += (
-            "\nWeigh this structured data HEAVILY — it's verified, not scraped. "
-            "Only search the web for things not covered here (news, guidance, corporate actions).\n"
-        )
+    data_meta: dict = {}
+    if is_nepse():
+        block = _nepse_block(ticker)
+        data_meta = {"source": "nepse_local_store", "ok": bool(block)}
+    else:
+        from argos.fundamentals.us_xbrl import format_block, point_in_time_fundamentals
+        try:
+            f = point_in_time_fundamentals(ticker, as_of_date, price=_last_close(state))
+        except Exception as e:  # noqa: BLE001
+            f = {"ok": False, "error": f"edgar_failed: {e}"}
+        block = format_block(f)
+        data_meta = {"source": "sec_edgar_xbrl", **{k: v for k, v in f.items()
+                                                     if k != "sources"},
+                     "sources": f.get("sources")}
+
+    if not block:
+        reason = data_meta.get("error") or "no structured fundamentals"
+        return {
+            "fundamentals_signal": {
+                "signal": "neutral", "confidence": 0.0,
+                "key_factors": ["no_fundamentals_data"],
+                "reasoning": (f"No point-in-time fundamentals for {ticker} as of "
+                              f"{as_of_date} ({reason}). Abstaining rather than "
+                              "reasoning from training-memory figures."),
+                "indicator_snapshot": None,
+                "data": data_meta,
+            },
+            "analyst_prompts": {"fundamentals": {"system": "", "user": "",
+                                                 "skipped": "no_data"}},
+            "errors": [f"fundamentals: data unavailable: {reason}"],
+        }
 
     try:
-        # get_llm returns a grounded LLM (with google_search tool bound)
-        # for fundamentals — configured in model_router.py
         llm = get_llm(agent_name)
         structured_llm = llm.with_structured_output(AnalystSignal)
         system_prompt = _format_prompt(state)
-
-        # The user message gives the LLM specific search targets.
-        # HARD rule: if we did not pre-load structured fundamentals AND the
-        # live web-search grounding fails to return cited, dated results
-        # within 90 days of as_of_date, the agent MUST abstain (signal
-        # neutral, confidence 0). We've shipped answers before where the
-        # LLM filled the silence with Q2 figures pulled from its training
-        # memory in November; this guard makes that a reportable failure
-        # instead of a silent one.
-        no_cache_warning = ""
-        if not fundamentals_block:
-            no_cache_warning = (
-                "\n\n## NO VERIFIED FUNDAMENTALS CACHED FOR THIS TICKER\n"
-                "You have NO pre-loaded financial data. If your live web\n"
-                "search does NOT return specific numbers with a source URL\n"
-                f"and a date within 90 days of {as_of_date}, you MUST return:\n"
-                "  signal = neutral\n"
-                "  confidence = 0.0\n"
-                f"  reasoning = 'No fresh fundamentals data available for {ticker} as of {as_of_date}. "
-                "Refusing to reason from training-memory figures.'\n"
-                "DO NOT cite revenue, EPS, guidance, margin, or growth\n"
-                "percentages that you cannot anchor to a cited source URL\n"
-                "and a specific date. Fabricating numbers (e.g. 'Q2 revenue\n"
-                "was X') from training data is a disqualifying error.\n"
-            )
-
         user_message = (
-            f"Search for {ticker}'s most recent quarterly earnings, "
-            f"key financial ratios (P/E, revenue growth, debt-to-equity), "
-            f"analyst ratings, and forward guidance.\n"
-            f"Evaluate fundamentals as of {as_of_date} and produce a "
-            f"bullish/bearish/neutral signal with your confidence level."
-            f"{fundamentals_block}{no_cache_warning}"
+            f"{block}\n\n"
+            f"Evaluate {ticker}'s fundamentals as of {as_of_date} using ONLY the "
+            f"lines above and produce a bullish/bearish/neutral signal with confidence."
         )
-
         result: AnalystSignal = structured_llm.invoke([
             ("system", system_prompt),
             ("user", user_message),
         ])
-
         signal_dict = result.model_dump()
-        logger.info(
-            "%s signal: %s (confidence: %.2f)",
-            agent_name,
-            signal_dict["signal"],
-            signal_dict["confidence"],
-        )
-
-        # Capture prompt for audit trail
-        existing_prompts = dict(state.get("analyst_prompts") or {})
-
+        signal_dict["data"] = data_meta
+        logger.info("%s signal: %s (confidence: %.2f)", agent_name,
+                    signal_dict["signal"], signal_dict["confidence"])
         return {
             "fundamentals_signal": signal_dict,
             "analyst_prompts": {
-                **existing_prompts,
                 "fundamentals": {"system": system_prompt, "user": user_message},
             },
         }

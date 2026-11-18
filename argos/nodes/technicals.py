@@ -33,7 +33,7 @@ KRONOS_UNCERTAINTY_SAMPLES = int(os.environ.get("KRONOS_UNCERTAINTY_SAMPLES", "5
 
 
 def _load_prompt() -> str:
-    return PROMPT_PATH.read_text()
+    return PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def _format_prompt(state: FuseState) -> str:
@@ -43,22 +43,36 @@ def _format_prompt(state: FuseState) -> str:
     )
 
 
-def _fetch_kronos_forecast(state: FuseState) -> dict | None:
-    """Fetch a Kronos forecast with uncertainty bands. Returns None if unreachable."""
-    endpoint_url = os.environ.get("KRONOS_ENDPOINT_URL")
-    if not endpoint_url:
-        logger.warning("KRONOS_ENDPOINT_URL not set — skipping Kronos forecast")
-        return None
+# Kronos was validated on short context windows; the loader now returns
+# ~400 bars for long-lookback indicators, so cap what we send to Kronos to
+# keep forecasts comparable with earlier journals.
+KRONOS_CONTEXT_BARS = int(os.environ.get("KRONOS_CONTEXT_BARS", "64"))
 
-    ohlcv = state.get("ohlcv_window", {})
-    ohlcv_records = ohlcv.get("ohlcv", [])
+
+def _fetch_kronos_forecast(state: FuseState) -> tuple[dict | None, str | None]:
+    """Fetch a Kronos forecast with uncertainty bands.
+
+    Returns (forecast, error). `error` is a journal-ready string whenever
+    the forecast is missing, so a dead tunnel is visible in the record
+    instead of silently degrading the Technicals call.
+    """
+    from argos.data.kronos_client import (
+        availability, fetch_forecast, fetch_forecast_with_uncertainty,
+        mark_unavailable,
+    )
+
+    endpoint_url = os.environ.get("KRONOS_ENDPOINT_URL")
+    ok, detail = availability(endpoint_url)
+    if not ok:
+        logger.warning("Kronos unavailable (%s) — skipping forecast", detail)
+        return None, f"kronos_unavailable: {detail}"
+
+    ohlcv_records = (state.get("ohlcv_window", {}) or {}).get("ohlcv", [])
     if not ohlcv_records:
-        logger.warning("No OHLCV data in state — cannot fetch Kronos forecast")
-        return None
+        return None, "kronos_unavailable: no OHLCV in state"
+    ohlcv_records = ohlcv_records[-KRONOS_CONTEXT_BARS:]
 
     try:
-        from argos.data.kronos_client import fetch_forecast, fetch_forecast_with_uncertainty
-
         if KRONOS_UNCERTAINTY_SAMPLES > 1:
             return fetch_forecast_with_uncertainty(
                 endpoint_url=endpoint_url,
@@ -68,7 +82,7 @@ def _fetch_kronos_forecast(state: FuseState) -> dict | None:
                 freq="B",
                 n_samples=KRONOS_UNCERTAINTY_SAMPLES,
                 timeout=30,
-            )
+            ), None
         return fetch_forecast(
             endpoint_url=endpoint_url,
             ticker=state["ticker"],
@@ -76,10 +90,12 @@ def _fetch_kronos_forecast(state: FuseState) -> dict | None:
             pred_len=10,
             freq="B",
             timeout=30,
-        )
-    except Exception as e:
-        logger.warning("Kronos forecast failed: %s — proceeding with indicators only", e)
-        return None
+        ), None
+    except Exception as e:  # noqa: BLE001
+        msg = str(e).splitlines()[0][:160]
+        mark_unavailable(endpoint_url, msg)
+        logger.warning("Kronos forecast failed: %s — proceeding with indicators only", msg)
+        return None, f"kronos_unavailable: forecast call failed: {msg}"
 
 
 def _build_kronos_text(forecast: dict | None) -> str:
@@ -158,7 +174,7 @@ def technicals_node(state: FuseState) -> dict:
     )
 
     try:
-        kronos_forecast = _fetch_kronos_forecast(state)
+        kronos_forecast, kronos_err = _fetch_kronos_forecast(state)
 
         llm = get_llm(agent_name)
         structured_llm = llm.with_structured_output(AnalystSignal)
@@ -190,7 +206,7 @@ def technicals_node(state: FuseState) -> dict:
         )
 
         existing_prompts = dict(state.get("analyst_prompts") or {})
-        return {
+        out = {
             "technicals_signal": signal_dict,
             "kronos_forecast": kronos_forecast,
             "analyst_prompts": {
@@ -198,6 +214,9 @@ def technicals_node(state: FuseState) -> dict:
                 "technicals": {"system": system_prompt, "user": user_message},
             },
         }
+        if kronos_err:
+            out["errors"] = [kronos_err]
+        return out
 
     except Exception as e:
         error_msg = f"{agent_name} node failed: {e}"

@@ -170,23 +170,17 @@ class TestModelRouter:
     def test_all_agents_registered(self):
         # judge is the U1 blind-judge added after bull/bear
         expected_agents = {
-            "fundamentals", "sentiment", "technicals",
+            "fundamentals", "sentiment", "technicals", "edge_gate",
             "bull", "bear", "judge", "exit_manager", "risk_manager", "portfolio_manager"
         }
         assert set(AGENT_MODEL_MAP.keys()) == expected_agents
 
-    def test_grounded_analysts_flag_grounded(self):
-        # Fundamentals + sentiment need live-web grounding. After the NASDAQ
-        # pivot the primary is OpenAI (Responses-API web_search_preview);
-        # Gemini/Google-Search remains in the fallback chain.
-        for agent in ("fundamentals", "sentiment"):
-            cfg = get_model_config(agent)
-            assert cfg.provider == "openai", f"{agent} primary must be OpenAI"
-            assert cfg.grounded is True
-            # Fallback chain must include at least one grounded backup so a
-            # primary outage doesn't silently drop grounding.
-            assert any(fb.grounded for fb in cfg.fallbacks), \
-                f"{agent} has no grounded fallback (chain={[fb.provider for fb in cfg.fallbacks]})"
+    def test_no_agent_relies_on_web_grounding(self):
+        # Grounding + with_structured_output silently drops the search tool,
+        # so no agent may depend on it; analysts get injected, dated data.
+        for agent, cfg in AGENT_MODEL_MAP.items():
+            assert cfg.grounded is False, f"{agent} must not depend on web grounding"
+            assert not any(fb.grounded for fb in cfg.fallbacks), agent
 
     def test_debate_symmetry(self):
         """Bull and Bear share the primary model — the load-bearing invariant

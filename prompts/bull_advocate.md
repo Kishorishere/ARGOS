@@ -36,3 +36,6 @@ Return ONLY this JSON structure, nothing else:
   "reasoning": "<full bull thesis citing specific analyst numbers and Kronos data, ≤200 words>",
   "evidence_summary": "<key numbers cited: Kronos predicted move, analyst confidences, key factors>"
 }}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company's later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.

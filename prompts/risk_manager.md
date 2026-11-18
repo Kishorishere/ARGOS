@@ -30,3 +30,6 @@ Return ONLY this JSON structure, nothing else:
   "reasoning": "<concise reasoning, ≤100 words>",
   "risk_factors": ["<factor 1>", "<factor 2>", ... up to 3]
 }}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company's later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.

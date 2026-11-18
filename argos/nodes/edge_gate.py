@@ -36,7 +36,7 @@ PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "edge_gate.md"
 
 
 def _load_prompt() -> str:
-    return PROMPT_PATH.read_text()
+    return PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def _is_enabled() -> bool:

@@ -46,3 +46,6 @@ Return ONLY this JSON structure, nothing else:
   "trailing_stop_atr": <float 0..10 or null on hold>,
   "time_stop_bars":    <int 0..60   or null on hold>
 }}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company's later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.

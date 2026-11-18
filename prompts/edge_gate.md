@@ -46,3 +46,6 @@ Return ONLY this JSON:
   "triggers": ["vol_spike", "analyst_disagreement", ...],
   "reasoning": "<≤60 words, cite specific values>"
 }}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company's later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.

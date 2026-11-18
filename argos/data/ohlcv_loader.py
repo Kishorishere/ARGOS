@@ -19,8 +19,12 @@ import yfinance as yf
 
 logger = logging.getLogger(__name__)
 
-# How many days of history to fetch before as_of_date
-DEFAULT_LOOKBACK_DAYS = 90
+# How many CALENDAR days of history to fetch before as_of_date. 600 ≈ 410
+# trading bars, enough for a warmed-up 200-day SMA/EMA and 52-week levels.
+# (90 used to give ~63 bars → "EMA200" was really a 63-bar average and
+# sma_200 / high_200d were always None.) Prompts use the indicator
+# snapshot, not raw bars, so this costs no LLM tokens.
+DEFAULT_LOOKBACK_DAYS = 600
 
 
 def load_ohlcv(

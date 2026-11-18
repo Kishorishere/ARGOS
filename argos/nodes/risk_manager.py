@@ -21,7 +21,7 @@ PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "risk_manager.md"
 
 
 def _load_prompt() -> str:
-    return PROMPT_PATH.read_text()
+    return PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def _format_prompt(state: FuseState) -> str:

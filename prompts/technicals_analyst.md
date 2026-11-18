@@ -32,3 +32,6 @@ Return ONLY this JSON structure, nothing else:
   "key_factors": ["<indicator or forecast fact 1>", "<...>", ... up to 5],
   "reasoning": "<≤250 words, cite specific indicator names + values, name any Kronos disagreement>"
 }}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company's later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.

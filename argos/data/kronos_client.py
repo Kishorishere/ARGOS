@@ -39,6 +39,37 @@ def check_health(endpoint_url: str, timeout: int = 10) -> dict:
     return resp.json()
 
 
+# ── Cached availability probe ───────────────────────────────────────────────
+# The Colab tunnel is down more often than it's up. Without this, every
+# decision burned ~150s on 5×30s timeouts before falling back silently.
+HEALTH_TTL_S = 60
+HEALTH_TIMEOUT_S = 4
+_health_cache: dict[str, tuple[float, bool, str]] = {}
+
+
+def availability(endpoint_url: str | None = None) -> tuple[bool, str]:
+    """Return (available, detail). Cached for HEALTH_TTL_S per endpoint."""
+    url = endpoint_url or get_kronos_endpoint()
+    if not url:
+        return False, "KRONOS_ENDPOINT_URL not set"
+    now = time.time()
+    hit = _health_cache.get(url)
+    if hit and now - hit[0] < HEALTH_TTL_S:
+        return hit[1], hit[2]
+    try:
+        check_health(url, timeout=HEALTH_TIMEOUT_S)
+        res = (True, "ok")
+    except Exception as e:  # noqa: BLE001
+        res = (False, f"health check failed: {str(e).splitlines()[0][:160]}")
+    _health_cache[url] = (now, res[0], res[1])
+    return res
+
+
+def mark_unavailable(endpoint_url: str, detail: str) -> None:
+    """Record a mid-call failure so the next decisions skip immediately."""
+    _health_cache[endpoint_url] = (time.time(), False, detail[:200])
+
+
 def _ohlcv_to_candles(ohlcv_records: list[dict]) -> list[dict]:
     """Convert OHLCV records from ohlcv_loader format to Kronos candle format.
 

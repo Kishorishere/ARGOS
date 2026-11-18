@@ -25,7 +25,7 @@ PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "judge.md"
 
 def _load_prompt() -> str:
     if PROMPT_PATH.exists():
-        return PROMPT_PATH.read_text()
+        return PROMPT_PATH.read_text(encoding="utf-8")
     # Fallback inline prompt if the file isn't there yet — keeps the graph
     # runnable without a separate prompt-file dependency.
     return (
@@ -34,6 +34,8 @@ def _load_prompt() -> str:
         "You do NOT know which is the buy case and which is the sell case. "
         "Your ONLY job is to name the argument whose evidence is stronger — "
         "cite indicator values / analyst signals / Kronos data by name.\n\n"
+        "Use ONLY the evidence in the two arguments; do not use outside knowledge "
+        "of later prices, earnings or news (look-ahead bias).\n\n"
         "Return JSON: {{winner: 'A'|'B'|'tie', confidence: 0..1, "
         "reasoning: 'why', key_factor: 'the single decider'}}"
     )
@@ -45,7 +47,7 @@ def _format_prompt(state: FuseState) -> str:
     )
 
 
-def _anonymized_pair(bull: dict, bear: dict) -> tuple[dict, dict, str]:
+def _anonymized_pair(bull: dict, bear: dict, seed_key: str = "") -> tuple[dict, dict, str]:
     """Return (arg_A, arg_B, mapping_key) where mapping_key tells the caller
     whether A is 'bull' or 'bear'. Order is randomized per call to prevent
     position bias in the judge's response.
@@ -53,7 +55,10 @@ def _anonymized_pair(bull: dict, bear: dict) -> tuple[dict, dict, str]:
     # Deterministic-ish shuffle: pick side by hash of (ticker+date+run_id) so
     # a re-run of the same date gets the same anonymization → journal is
     # reproducible without leaking side into judgment.
-    if random.random() < 0.5:
+    import hashlib
+    h = int(hashlib.sha256(seed_key.encode("utf-8")).hexdigest()[:8], 16) if seed_key else None
+    first_is_bull = (h % 2 == 0) if h is not None else (random.random() < 0.5)
+    if first_is_bull:
         return bull, bear, "A=bull,B=bear"
     return bear, bull, "A=bear,B=bull"
 
@@ -80,7 +85,8 @@ def judge_node(state: FuseState) -> dict:
     ticker = state["ticker"]
     logger.info("Running %s for %s as of %s", agent_name, ticker, state["as_of_date"])
 
-    arg_a, arg_b, mapping = _anonymized_pair(bull, bear)
+    arg_a, arg_b, mapping = _anonymized_pair(
+        bull, bear, seed_key=f"{state.get('ticker')}|{state.get('as_of_date')}")
     try:
         llm = get_llm(agent_name)
         structured = llm.with_structured_output(JudgeVerdict)

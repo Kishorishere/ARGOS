@@ -27,7 +27,7 @@ MIN_MATERIAL_HITS = 1
 def check(ticker: str, as_of: str) -> list[Trigger]:
     try:
         from argos.data.news import is_material, recent_news
-        resp = recent_news(ticker, days=2, limit=50)
+        resp = recent_news(ticker, days=2, limit=50, as_of=as_of)
     except Exception as e:  # noqa: BLE001
         logger.debug("news trigger fetch failed on %s: %s", ticker, e)
         return []
@@ -36,7 +36,15 @@ def check(ticker: str, as_of: str) -> list[Trigger]:
     if not items:
         return []
 
-    cutoff = datetime.utcnow() - timedelta(hours=WINDOW_HOURS)
+    # Window is relative to the decision date, not wall-clock, so historical
+    # as_of checks look at the 24h before that day's close.
+    ref = datetime.utcnow()
+    try:
+        eod = datetime.strptime(str(as_of)[:10], "%Y-%m-%d") + timedelta(hours=23, minutes=59)
+        ref = min(ref, eod)
+    except ValueError:
+        pass
+    cutoff = ref - timedelta(hours=WINDOW_HOURS)
     hits = []
     for it in items:
         ts = it.get("datetime") or ""

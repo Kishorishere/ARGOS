@@ -61,11 +61,12 @@ def _cache_path(ticker: str, from_: str, to: str) -> Path:
     return CACHE_DIR / f"{ticker.upper()}_{from_}_{to}.json"
 
 
-def _read_cache(path: Path) -> list[dict] | None:
+def _read_cache(path: Path, ttl_s: Optional[float] = CACHE_TTL_S) -> list[dict] | None:
+    """`ttl_s=None` → never expires (closed historical windows)."""
     if not path.exists():
         return None
     try:
-        if time.time() - path.stat().st_mtime > CACHE_TTL_S:
+        if ttl_s is not None and time.time() - path.stat().st_mtime > ttl_s:
             return None
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
@@ -80,8 +81,22 @@ def _write_cache(path: Path, items: list[dict]) -> None:
         logger.debug("news cache write failed %s: %s", path, e)
 
 
-def recent_news(ticker: str, days: int = 7, limit: int = 20) -> dict:
-    """Return a dict `{ticker, items, error?}`.
+def _parse_as_of(as_of: Optional[str]):
+    if not as_of:
+        return None
+    try:
+        return datetime.strptime(str(as_of)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def recent_news(ticker: str, days: int = 7, limit: int = 20,
+                as_of: Optional[str] = None) -> dict:
+    """Return a dict `{ticker, from, to, items, error?}`.
+
+    `as_of` (YYYY-MM-DD) pins the window to `[as_of - days, as_of]` so a
+    backtest decision only ever sees headlines published on or before the
+    decision date (no look-ahead). Omitted → window ends today (live mode).
 
     Call shape kept uniform (not a bare list) so the API route can tell
     the frontend why a response is empty — missing key vs no items vs
@@ -89,14 +104,21 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20) -> dict:
     """
     key = os.environ.get("FINNHUB_API_KEY")
     today = datetime.utcnow().date()
-    from_ = (today - timedelta(days=max(1, days))).isoformat()
-    to = today.isoformat()
+    end = _parse_as_of(as_of) or today
+    if end > today:
+        end = today
+    from_ = (end - timedelta(days=max(1, days))).isoformat()
+    to = end.isoformat()
+    historical = end < today
 
     if not key:
         return {"ticker": ticker.upper(), "from": from_, "to": to,
                 "items": [], "error": "FINNHUB_API_KEY not set"}
 
-    cache = _read_cache(_cache_path(ticker, from_, to))
+    path = _cache_path(ticker, from_, to)
+    # A closed historical window never changes → cache it forever. Live
+    # windows use the short TTL.
+    cache = _read_cache(path, ttl_s=None if historical else CACHE_TTL_S)
     if cache is not None:
         return {"ticker": ticker.upper(), "from": from_, "to": to,
                 "items": cache[:limit], "cached": True}
@@ -115,6 +137,8 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20) -> dict:
         return {"ticker": ticker.upper(), "from": from_, "to": to,
                 "items": [], "error": "finnhub_bad_response"}
 
+    # Anything stamped after the end of the as_of day is look-ahead → drop.
+    cutoff = f"{to}T23:59:59Z"
     items: list[dict] = []
     for d in data:
         if not isinstance(d, dict):
@@ -126,6 +150,8 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20) -> dict:
                 iso = datetime.utcfromtimestamp(ts).isoformat(timespec="seconds") + "Z"
         except Exception:  # noqa: BLE001
             iso = ""
+        if not iso or iso > cutoff:
+            continue
         items.append(NewsItem(
             ticker=ticker.upper(),
             headline=str(d.get("headline") or ""),
@@ -139,7 +165,7 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20) -> dict:
         ).to_dict())
 
     items.sort(key=lambda x: x.get("datetime") or "", reverse=True)
-    _write_cache(_cache_path(ticker, from_, to), items)
+    _write_cache(path, items)
     return {"ticker": ticker.upper(), "from": from_, "to": to,
             "items": items[:limit], "cached": False}
 
