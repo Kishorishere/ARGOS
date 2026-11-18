@@ -78,13 +78,35 @@ def _last(series: pd.Series) -> float | None:
 # ── Core indicators ─────────────────────────────────────────────────────────
 
 
+def _wilder(x: pd.Series, period: int) -> pd.Series:
+    vals = x.to_numpy(dtype=float)
+    out = np.full(len(vals), np.nan)
+    # vals[0] is NaN (diff); seed on changes 1..period
+    if len(vals) > period:
+        seed = vals[1:period + 1]
+        if not np.isnan(seed).any():
+            avg = seed.mean()
+            out[period] = avg
+            for i in range(period + 1, len(vals)):
+                v = vals[i]
+                if np.isnan(v):
+                    out[i] = avg
+                    continue
+                avg = (avg * (period - 1) + v) / period
+                out[i] = avg
+    return pd.Series(out, index=x.index)
+
+
 def _rsi(close: pd.Series, period: int = 14) -> pd.Series:
     delta = close.diff()
     gain = delta.clip(lower=0.0)
     loss = -delta.clip(upper=0.0)
-    # Wilder's smoothing == EMA with alpha = 1/period, adjust=False
-    avg_gain = gain.ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
-    avg_loss = loss.ewm(alpha=1 / period, adjust=False, min_periods=period).mean()
+    # Wilder's smoothing, SMA-seeded (TradingView / frontend lib/indicators.ts):
+    # first average = simple mean of the first `period` changes, then
+    # avg_t = (avg_{t-1}·(n−1) + x_t) / n. (A plain ewm seeded from the first
+    # change disagrees with charting tools for the first ~50 bars.)
+    avg_gain = _wilder(gain, period)
+    avg_loss = _wilder(loss, period)
     # Convention: avg_loss==0 with avg_gain>0 => RSI=100; avg_gain==0 with
     # avg_loss>0 => RSI=0; both zero (flat) => NaN (undefined).
     rs = avg_gain / avg_loss.replace(0, np.nan)
@@ -213,9 +235,14 @@ def _obv(close: pd.Series, volume: pd.Series) -> pd.Series:
     return (direction * volume).cumsum()
 
 
-def _vwap(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series) -> pd.Series:
+def _vwap(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series,
+          period: int = 20) -> pd.Series:
+    """Rolling `period`-bar VWAP on daily bars. (Was a cumulative sum from
+    the start of the fetched window — an arbitrary anchor that moves with
+    the lookback length.)"""
     typical = (high + low + close) / 3
-    return (typical * volume).cumsum() / volume.cumsum().replace(0, np.nan)
+    pv = (typical * volume).rolling(period).sum()
+    return pv / volume.rolling(period).sum().replace(0, np.nan)
 
 
 def _cmf(high, low, close, volume, period: int = 20) -> pd.Series:
@@ -306,6 +333,7 @@ def _build_trend(df: pd.DataFrame) -> Trend:
     t.ema_21 = _last(close.ewm(span=21, adjust=False).mean())
     t.ema_50 = _last(close.ewm(span=50, adjust=False).mean())
     t.ema_200 = _last(close.ewm(span=200, adjust=False).mean())
+    t.sma_20 = _last(close.rolling(20).mean())
     t.sma_50 = _last(close.rolling(50).mean())
     t.sma_200 = _last(close.rolling(200).mean())
 
@@ -408,6 +436,9 @@ def _build_volatility(df: pd.DataFrame) -> Volatility:
     v = Volatility()
     bu, bm, bl, bw = _bollinger(close, 20, 2.0)
     v.bb_upper, v.bb_middle, v.bb_lower, v.bb_width = _last(bu), _last(bm), _last(bl), _last(bw)
+    _c = _last(close)
+    if v.bb_upper is not None and v.bb_lower is not None and _c is not None             and v.bb_upper > v.bb_lower:
+        v.bb_pct_b = (_c - v.bb_lower) / (v.bb_upper - v.bb_lower)
     ku, km, kl, kw = _keltner(high, low, close, 20, 2.0)
     v.keltner_upper, v.keltner_middle, v.keltner_lower, v.keltner_width = _last(ku), _last(km), _last(kl), _last(kw)
     atr = _atr(high, low, close, 14)
@@ -552,7 +583,10 @@ def _build_structure(df: pd.DataFrame, atr_14: float | None) -> Structure:
     # Swing points from last 30-bar pivots
     tail = df.tail(30).reset_index(drop=True)
     if len(tail) >= 5:
-        pivots_lows, pivots_highs = patterns._find_pivots(tail["close"], 2, 2)
+        # Highs pivot on the HIGH series and lows on the LOW series (pivoting
+        # both on close mislabelled levels, e.g. swing_low 210 > swing_high 209).
+        _, pivots_highs = patterns._find_pivots(tail["high"], 2, 2)
+        pivots_lows, _ = patterns._find_pivots(tail["low"], 2, 2)
         if pivots_highs:
             s.swing_high = float(tail["high"].iloc[pivots_highs[-1]])
         if pivots_lows:

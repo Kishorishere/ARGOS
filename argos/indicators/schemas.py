@@ -50,6 +50,7 @@ class Trend(BaseModel):
     ema_21: Optional[float] = None
     ema_50: Optional[float] = None
     ema_200: Optional[float] = None
+    sma_20: Optional[float] = None
     sma_50: Optional[float] = None
     sma_200: Optional[float] = None
     macd_line: Optional[float] = None
@@ -73,6 +74,8 @@ class Volatility(BaseModel):
     bb_middle: Optional[float] = None
     bb_lower: Optional[float] = None
     bb_width: Optional[float] = None
+    # %B = (close − lower) / (upper − lower): 0 = on lower band, 1 = on upper
+    bb_pct_b: Optional[float] = None
     keltner_upper: Optional[float] = None
     keltner_middle: Optional[float] = None
     keltner_lower: Optional[float] = None
@@ -88,7 +91,7 @@ class Volatility(BaseModel):
 class Volume(BaseModel):
     obv: Optional[float] = None
     obv_slope_10: Optional[float] = None
-    vwap: Optional[float] = None
+    vwap: Optional[float] = None   # rolling 20-day VWAP
     cmf_20: Optional[float] = None
     mfi_14: Optional[float] = None
     volume_z_20: Optional[float] = None
@@ -211,7 +214,7 @@ class IndicatorSnapshot(BaseModel):
             "",
             "**Volume**",
             f"- OBV = {fmt(vol.obv, 0)}   OBV slope(10) = {fmt(vol.obv_slope_10, 3)}",
-            f"- VWAP = {fmt(vol.vwap)}   CMF(20) = {fmt(vol.cmf_20, 3)}   MFI(14) = {fmt(vol.mfi_14)}",
+            f"- VWAP(20d) = {fmt(vol.vwap)}   CMF(20) = {fmt(vol.cmf_20, 3)}   MFI(14) = {fmt(vol.mfi_14)}",
             f"- Volume z(20) = {fmt(vol.volume_z_20, 2)}",
             "",
             "**Structure**",

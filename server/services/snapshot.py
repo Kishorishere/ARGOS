@@ -79,12 +79,43 @@ def _indicators_block(ticker: str, as_of: str, live: bool) -> dict:
 
 # ── Fundamentals ────────────────────────────────────────────────────────────
 
-def _fundamentals_block(ticker: str) -> dict:
-    """Best-effort fundamentals lookup. The store is currently NEPSE-oriented
-    (`data/fundamentals/{SYMBOL}.jsonl`), so NASDAQ tickers may miss. That's
-    OK — return a structured error and the UI shows "no cached fundamentals."
-    Phase C adds a NASDAQ fundamentals source.
-    """
+def _us_fundamentals_block(ticker: str, as_of: str, price: dict) -> dict:
+    """NASDAQ: point-in-time SEC EDGAR XBRL facts (same source the
+    Fundamentals agent reads), so panel and agent agree."""
+    from argos.fundamentals.us_xbrl import point_in_time_fundamentals
+    last = (price or {}).get("last") if isinstance(price, dict) else None
+    try:
+        f = point_in_time_fundamentals(ticker, as_of, price=last)
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"edgar_failed: {e}"}
+    if not f.get("ok"):
+        return {"error": f.get("error") or "edgar_unavailable"}
+    return {
+        "source": "sec_edgar_xbrl",
+        "latest_quarter": f.get("latest_quarter_end"),
+        "filed": f.get("latest_quarter_filed"),
+        "pe": f.get("pe_ttm"),
+        "eps": f.get("eps_diluted_ttm"),
+        "eps_q": f.get("eps_diluted_q"),
+        "revenue": f.get("revenue_q"),
+        "revenue_ttm": f.get("revenue_ttm"),
+        "revenue_yoy": f.get("revenue_yoy_q"),
+        "net_profit": f.get("net_income_q"),
+        "net_income_yoy": f.get("net_income_yoy_q"),
+        "gross_margin": f.get("gross_margin_q"),
+        "operating_margin": f.get("operating_margin_q"),
+        "fcf_ttm": f.get("fcf_ttm"),
+        "debt_to_equity": f.get("debt_to_equity"),
+        "cash": f.get("cash"),
+    }
+
+
+def _fundamentals_block(ticker: str, as_of: str | None = None, price: dict | None = None) -> dict:
+    """Fundamentals for the panel: SEC EDGAR for NASDAQ, the local NEPSE
+    store (`data/fundamentals/{SYMBOL}.jsonl`) otherwise."""
+    from argos.market import is_nepse
+    if not is_nepse() and as_of:
+        return _us_fundamentals_block(ticker, as_of, price or {})
     path = REPO_ROOT / "data" / "fundamentals" / f"{ticker.upper()}.jsonl"
     if not path.exists():
         return {"error": f"no_cached_fundamentals: {ticker}"}
@@ -204,7 +235,7 @@ def build_snapshot(ticker: str, as_of: str | None = None) -> dict:
     t0 = time.time()
     price = _price_block(ticker, as_of, live)
     indicators = _indicators_block(ticker, as_of, live)
-    fundamentals = _fundamentals_block(ticker)
+    fundamentals = _fundamentals_block(ticker, as_of, price)
     portfolio = _portfolio_block(ticker)
     freshness = _freshness_block(as_of, price, fundamentals)
 
