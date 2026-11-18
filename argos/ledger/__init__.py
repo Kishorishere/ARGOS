@@ -33,7 +33,9 @@ logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIVE_ROOTS = [REPO_ROOT / "logs" / "decisions" / "live",
-              REPO_ROOT / "logs" / "decisions" / "paper"]
+              REPO_ROOT / "logs" / "decisions" / "paper",
+              # daily rule signals written by argos.strategies.forward (source "rule:<name>")
+              REPO_ROOT / "logs" / "decisions" / "rules"]
 CACHE = REPO_ROOT / "data" / "ledger" / "scores.json"
 HORIZONS = (1, 5, 20)
 MAX_DECISION_LAG_DAYS = 1      # attempted_at may be ≤1 day after the decision date
@@ -71,16 +73,16 @@ def collect_entries() -> tuple[list[dict], dict]:
         if lag > MAX_DECISION_LAG_DAYS or lag < -1:
             excluded_backfill += 1
             continue
-        key = (t, d)
+        key = (r.get("source") or "committee", t, d)
         if key not in latest or (r.get("attempted_at") or "") > (latest[key].get("attempted_at") or ""):
             latest[key] = r
     entries = []
-    for (t, d), r in sorted(latest.items(), key=lambda kv: kv[0][1]):
+    for (src, t, d), r in sorted(latest.items(), key=lambda kv: kv[0][2]):
         fd = r.get("final_decision") or {}
         gv = r.get("gate_verdict") or {}
         totals = ((r.get("token_usage") or {}).get("totals") or {})
         entries.append({
-            "attempt_id": r.get("attempt_id"), "ticker": t, "date": d,
+            "attempt_id": r.get("attempt_id"), "ticker": t, "date": d, "source": src,
             "attempted_at": r.get("attempted_at"),
             "action": (fd.get("action") or "none").lower(),
             "confidence": fd.get("confidence"),
@@ -181,33 +183,44 @@ def summary(entries: list[dict] | None = None, stats: dict | None = None,
             row[f"correct_{h}"] = _correct(row["action"], row[f"fwd_{h}"])
         rows.append(row)
 
-    by_h: dict[str, dict] = {}
-    for h in HORIZONS:
-        realized = [r for r in rows if r[f"fwd_{h}"] is not None]
-        directional = [r for r in realized if r["action"] in ("buy", "sell")]
-        holds = [r for r in realized if r["action"] == "hold"]
-        hits = [r[f"correct_{h}"] for r in directional]
-        signed = [r[f"fwd_{h}"] * (1 if r["action"] == "buy" else -1) for r in directional]
-        by_h[str(h)] = {
-            "n": len(directional),
-            "n_realized_all": len(realized),
-            "hit_rate": (sum(hits) / len(hits)) if hits else None,
-            "base_rate": (sum(1 for r in realized if r[f"fwd_{h}"] > 0) / len(realized)) if realized else None,
-            "mean_ret": (sum(signed) / len(signed)) if signed else None,
-            "n_hold": len(holds),
-            "mean_ret_on_hold": (sum(r[f"fwd_{h}"] for r in holds) / len(holds)) if holds else None,
-        }
-    n_scored = sum(1 for r in rows if r["fwd_1"] is not None)
+    def horizons(rs: list[dict]) -> dict[str, dict]:
+        by_h: dict[str, dict] = {}
+        for h in HORIZONS:
+            realized = [r for r in rs if r[f"fwd_{h}"] is not None]
+            directional = [r for r in realized if r["action"] in ("buy", "sell")]
+            holds = [r for r in realized if r["action"] == "hold"]
+            hits = [r[f"correct_{h}"] for r in directional]
+            signed = [r[f"fwd_{h}"] * (1 if r["action"] == "buy" else -1) for r in directional]
+            by_h[str(h)] = {
+                "n": len(directional),
+                "n_realized_all": len(realized),
+                "hit_rate": (sum(hits) / len(hits)) if hits else None,
+                "base_rate": (sum(1 for r in realized if r[f"fwd_{h}"] > 0) / len(realized)) if realized else None,
+                "mean_ret": (sum(signed) / len(signed)) if signed else None,
+                "n_hold": len(holds),
+                "mean_ret_on_hold": (sum(r[f"fwd_{h}"] for r in holds) / len(holds)) if holds else None,
+            }
+        return by_h
+
+    committee = [r for r in rows if r.get("source", "committee") == "committee"]
+    by_h = horizons(committee)
+    by_source = {src: {"n_total": len(rs), "by_horizon": horizons(rs)}
+                 for src in sorted({r.get("source", "committee") for r in rows})
+                 for rs in [[r for r in rows if r.get("source", "committee") == src]]}
+    n_scored = sum(1 for r in committee if r["fwd_1"] is not None)
     return {
-        "n_total": len(rows),
+        "n_total": len(committee),
         "n_scored": n_scored,
         "n_gated": sum(1 for r in rows if r["gated"]),
         "tokens_total": sum(r["tokens"] for r in rows),
         "excluded_backfill": (stats or {}).get("excluded_backfill", 0),
         "scored_at": cache.get("scored_at"),
         "by_horizon": by_h,
+        "by_source": by_source,
         "preliminary": n_scored < 30,
-        "rows": sorted(rows, key=lambda r: (r["date"], r["ticker"]), reverse=True),
+        "rows": sorted(committee, key=lambda r: (r["date"], r["ticker"]), reverse=True),
+        "rule_rows": sorted([r for r in rows if r.get("source", "committee") != "committee"],
+                            key=lambda r: (r["date"], r["ticker"]), reverse=True)[:500],
         "definition": ("Live decisions only (made ≤1 day after their date); latest attempt per "
                        "ticker-day; close-to-close forward returns; base_rate = share of all "
                        "scored decisions where the stock rose anyway."),

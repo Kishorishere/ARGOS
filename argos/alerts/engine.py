@@ -69,15 +69,24 @@ def run(when: str = "now", dry_run: bool = False, force: bool = False,
                                                  "<pre style='font-family:monospace'>" + msg["html"] + "</pre>",
                                                  dry_run=dry_run)
     stored: list[dict] = []
+    rule_fw: dict | None = None
     if not dry_run:
         stored = store.append_alerts(new)
         if results:
             store.record_channels([s["id"] for s in stored], results)
         if kind in ("preopen", "postclose", "weekly"):
             store.mark_brief_sent(session_date(now).isoformat(), kind, results)
+        if kind == "postclose":
+            # forward test: record today's rule positions for the ledger
+            try:
+                from argos.brief import watchlist
+                from argos.strategies.forward import record_rule_signals
+                rule_fw = record_rule_signals(watchlist())
+            except Exception as e:  # noqa: BLE001
+                rule_fw = {"error": str(e)}
     return {"ran": True, "kind": kind, "dry_run": dry_run, "session_date": brief["session_date"],
             "n_alerts": len(brief["alerts"]), "n_new": len(new), "stored": len(stored),
-            "channels": results, "message": msg["text"], "brief": brief}
+            "channels": results, "message": msg["text"], "rule_forward": rule_fw, "brief": brief}
 
 
 __all__ = ["run", "due_kind"]

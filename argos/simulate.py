@@ -260,8 +260,33 @@ def _iter_journal(journal_dir: Path, ticker: str) -> list[dict]:
     return records
 
 
+def _daily_bars(ticker: str, ordered: list[dict]) -> list[dict]:
+    from datetime import datetime, timedelta
+    from argos.data.ohlcv_loader import load_ohlcv
+    first, last = ordered[0]["date"], ordered[-1]["date"]
+    span = (datetime.strptime(last, "%Y-%m-%d") - datetime.strptime(first, "%Y-%m-%d")).days + 40
+    try:
+        return load_ohlcv(ticker, last, lookback_days=span)["ohlcv"]
+    except Exception as e:  # noqa: BLE001
+        logger.warning("replay: no daily bars for %s (%s) — exits not honored", ticker, e)
+        return []
+
+
+def _atr_map(bars: list[dict], n: int = 14) -> dict[str, float]:
+    out, prev_c, atr = {}, None, None
+    for i, b in enumerate(bars):
+        tr = b["high"] - b["low"] if prev_c is None else max(
+            b["high"] - b["low"], abs(b["high"] - prev_c), abs(b["low"] - prev_c))
+        atr = tr if atr is None else (atr * (n - 1) + tr) / n
+        if i >= n:
+            out[b["date"]] = atr
+        prev_c = b["close"]
+    return out
+
+
 def replay(journal_dir: Path, ticker: str, starting_cash: float = 100_000.0,
-           nepal_fees: bool = False) -> dict:
+           nepal_fees: bool = False, honor_exits: bool = False,
+           daily_bars: list[dict] | None = None) -> dict:
     """Replay all journal decisions for `ticker` and return the P&L stats.
 
     `starting_cash` defaults to $100k for NEPSE legacy; the NASDAQ research
@@ -270,6 +295,13 @@ def replay(journal_dir: Path, ticker: str, starting_cash: float = 100_000.0,
 
     The simulator mark-to-markets on EVERY decision date (not just entry /
     exit) so the returned `nav_curve` is dense enough for Sharpe/Sortino.
+
+    `honor_exits=True` (audit fix): pass each decision's exit plan
+    (stop_loss_pct / take_profit_pct / trailing_stop_atr / time_stop_bars)
+    to the simulator and run `check_exits` on every DAILY bar between
+    decisions (`daily_bars`, or loaded via load_ohlcv). The default False
+    keeps the historical "decision-dates only" replay — which never applied
+    any stop or target — so earlier published numbers stay reproducible.
     """
     records = _iter_journal(journal_dir, ticker)
     if not records:
@@ -285,6 +317,12 @@ def replay(journal_dir: Path, ticker: str, starting_cash: float = 100_000.0,
 
     sim = Simulator(starting_cash=starting_cash, nepal_fees=nepal_fees)
     last_price = None
+    bars: list[dict] = []
+    atr_by_date: dict[str, float] = {}
+    if honor_exits:
+        bars = daily_bars if daily_bars is not None else _daily_bars(ticker, ordered)
+        atr_by_date = _atr_map(bars)
+    prev_date: str | None = None
     for r in ordered:
         decision = r.get("final_decision") or {}
         action = decision.get("action", "hold")
@@ -293,8 +331,19 @@ def replay(journal_dir: Path, ticker: str, starting_cash: float = 100_000.0,
         last_close = (r.get("ohlcv_summary") or {}).get("last_close")
         if last_close is None:
             continue
+        if honor_exits and prev_date is not None:
+            for b in bars:
+                if prev_date < b["date"] <= r["date"]:
+                    sim.check_exits(b["date"], b["high"], b["low"], b["close"], atr_by_date.get(b["date"]))
         last_price = float(last_close)
-        sim.step(r["date"], action, size, last_price, confidence)
+        if honor_exits:
+            sim.step(r["date"], action, size, last_price, confidence,
+                     stop_pct=decision.get("stop_loss_pct"), target_pct=decision.get("take_profit_pct"),
+                     trailing_atr=decision.get("trailing_stop_atr"),
+                     time_stop_bars=decision.get("time_stop_bars"), atr=atr_by_date.get(r["date"]))
+        else:
+            sim.step(r["date"], action, size, last_price, confidence)
+        prev_date = r["date"]
         # Dense NAV: record equity after processing this decision — gives us
         # one mark per decision date even when position is held unchanged.
         sim.mark_to_market(r["date"], last_price)
