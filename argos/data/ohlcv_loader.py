@@ -158,6 +158,24 @@ def _live_bars(ticker: str) -> pd.DataFrame:
     return df
 
 
+def _prefetch_live(tickers: list[str]) -> None:
+    """Batch-refresh the live (recent bars) cache for tickers whose entry is
+    older than LIVE_TTL_S — one download instead of one per ticker."""
+    now = time.time()
+    stale = [t for t in tickers if not (_live.get(t) and now - _live[t][0] < LIVE_TTL_S)]
+    if len(stale) < 2:
+        return
+    start = (datetime.now() - timedelta(days=10)).strftime("%Y-%m-%d")
+    end = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d")
+    raw = _download(stale, start, end)
+    for t in stale:
+        try:
+            sub = raw[t] if (not raw.empty and t in raw.columns.get_level_values(0)) else None
+        except Exception:  # noqa: BLE001
+            sub = None
+        _live[t] = (now, _normalize(sub))
+
+
 def _frame_for(ticker: str, as_of: datetime, allow_today: bool) -> pd.DataFrame:
     hist = _history_frames([ticker]).get(ticker)
     df = hist if hist is not None else pd.DataFrame()
@@ -250,6 +268,8 @@ def load_many(tickers: list[str], as_of_date: str,
     as_of = _guard(as_of_date, allow_today)
     tickers = [t.upper() for t in tickers]
     frames = _history_frames(tickers)
+    if allow_today:
+        _prefetch_live(tickers)
     out: dict[str, dict] = {}
     for t in tickers:
         try:
