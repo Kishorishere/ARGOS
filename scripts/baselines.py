@@ -74,6 +74,9 @@ logger = logging.getLogger("baselines")
 TRADING_DAYS_PER_YEAR = 252
 PERIODS_PER_YEAR_WEEKLY = 52
 N_BOOTSTRAP = 1000
+# Cost per position change (spread + slippage), decimal. See reports/rules for
+# the 5/10/20 bps stress test. (Was 0 — baselines traded for free.)
+COST_PER_SIDE = 0.0005
 
 
 # ── Price loader ──────────────────────────────────────────────────────────
@@ -107,6 +110,10 @@ class StrategyResult:
     periods: list[str] = field(default_factory=list)
     equity: list[float] = field(default_factory=list)  # starts at 1.0
     period_returns: list[float] = field(default_factory=list)
+    # Annualization must match the return frequency. Buy-and-hold / MA-cross /
+    # random produce DAILY returns → 252. (to_dict() used the weekly 52 for
+    # daily series, understating their Sharpe by √(252/52) ≈ 2.2×.)
+    periods_per_year: int = TRADING_DAYS_PER_YEAR
 
     @property
     def total_return(self) -> Optional[float]:
@@ -114,8 +121,9 @@ class StrategyResult:
             return None
         return self.equity[-1] / self.equity[0] - 1.0
 
-    def sharpe(self, periods_per_year: int = PERIODS_PER_YEAR_WEEKLY
+    def sharpe(self, periods_per_year: Optional[int] = None
                ) -> Optional[float]:
+        periods_per_year = periods_per_year or self.periods_per_year
         rs = self.period_returns
         if len(rs) < 5:
             return None
@@ -156,7 +164,11 @@ def _buy_and_hold(ticker: str, closes: list[tuple[str, float]]
 
 def _ma_cross(ticker: str, closes: list[tuple[str, float]],
               short: int = 20, long: int = 50) -> StrategyResult:
-    """Long when MA_short > MA_long, flat otherwise. Daily returns."""
+    """Long when MA_short > MA_long, flat otherwise. Daily returns.
+
+    No look-ahead: the signal uses MAs through close t-1 and the trade fills
+    at close t (it used to fill on the same close that produced the signal),
+    paying COST_PER_SIDE on every position change."""
     r = StrategyResult(name=f"ma_cross_{short}_{long}", ticker=ticker)
     if len(closes) < long + 2:
         return r
@@ -165,15 +177,16 @@ def _ma_cross(ticker: str, closes: list[tuple[str, float]],
     cash = 1.0
     shares = 0.0
     for i, (d, c) in enumerate(closes):
-        if i >= long:
-            ma_s = sum(prices[i - short + 1:i + 1]) / short
-            ma_l = sum(prices[i - long + 1:i + 1]) / long
+        if i >= long + 1:
+            j = i - 1
+            ma_s = sum(prices[j - short + 1:j + 1]) / short
+            ma_l = sum(prices[j - long + 1:j + 1]) / long
             target = 1 if ma_s > ma_l else 0
             if target != pos:
                 if target == 1:
-                    shares = cash / c; cash = 0.0
+                    shares = cash * (1 - COST_PER_SIDE) / c; cash = 0.0
                 else:
-                    cash = shares * c; shares = 0.0
+                    cash = shares * c * (1 - COST_PER_SIDE); shares = 0.0
                 pos = target
         equity = cash + shares * c
         r.periods.append(d)

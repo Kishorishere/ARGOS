@@ -5,14 +5,14 @@
       "ticker": "NVDA",
       "n_periods": 251,
       "total_return_pct": 178.874,
-      "sharpe": 1.012
+      "sharpe": 2.228
     },
     "ma_cross": {
       "name": "ma_cross_20_50",
       "ticker": "NVDA",
       "n_periods": 251,
-      "total_return_pct": 39.865,
-      "sharpe": 0.478
+      "total_return_pct": 13.393,
+      "sharpe": 0.515
     },
     "random": {
       "n": 1000,
@@ -383,14 +383,14 @@
       "ticker": "TSLA",
       "n_periods": 251,
       "total_return_pct": 62.563,
-      "sharpe": 0.491
+      "sharpe": 1.08
     },
     "ma_cross": {
       "name": "ma_cross_20_50",
       "ticker": "TSLA",
       "n_periods": 251,
-      "total_return_pct": 105.773,
-      "sharpe": 0.767
+      "total_return_pct": 97.584,
+      "sharpe": 1.607
     },
     "random": {
       "n": 0,
@@ -759,14 +759,14 @@
       "ticker": "ORCL",
       "n_periods": 251,
       "total_return_pct": 62.097,
-      "sharpe": 0.755
+      "sharpe": 1.663
     },
     "ma_cross": {
       "name": "ma_cross_20_50",
       "ticker": "ORCL",
       "n_periods": 251,
-      "total_return_pct": 23.743,
-      "sharpe": 0.419
+      "total_return_pct": 13.185,
+      "sharpe": 0.626
     },
     "random": {
       "n": 1000,
@@ -1137,14 +1137,14 @@
       "ticker": "KO",
       "n_periods": 251,
       "total_return_pct": 7.258,
-      "sharpe": 0.28
+      "sharpe": 0.617
     },
     "ma_cross": {
       "name": "ma_cross_20_50",
       "ticker": "KO",
       "n_periods": 251,
-      "total_return_pct": 10.69,
-      "sharpe": 0.522
+      "total_return_pct": 11.313,
+      "sharpe": 1.162
     },
     "random": {
       "n": 1000,
