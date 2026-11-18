@@ -170,7 +170,7 @@ class TestModelRouter:
     def test_all_agents_registered(self):
         # judge is the U1 blind-judge added after bull/bear
         expected_agents = {
-            "fundamentals", "sentiment", "technicals", "edge_gate",
+            "fundamentals", "sentiment", "technicals", "edge_gate", "brief",
             "bull", "bear", "judge", "exit_manager", "risk_manager", "portfolio_manager"
         }
         assert set(AGENT_MODEL_MAP.keys()) == expected_agents

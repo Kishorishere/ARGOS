@@ -33,6 +33,7 @@ if str(REPO_ROOT) not in sys.path:
 load_dotenv(REPO_ROOT / ".env", override=True)
 
 from server.routers import (  # noqa: E402
+    alerts,
     analog,
     analytics,
     analyze,
@@ -103,6 +104,7 @@ app.include_router(ledger.router)        # GET /api/ledger/summary, POST /api/le
 app.include_router(settings.router)      # GET/PUT /api/settings
 app.include_router(positions.router)     # /api/positions (CRUD, marks, import, export)
 app.include_router(plan.router)          # GET /api/plan/{ticker}
+app.include_router(alerts.router)        # /api/brief, /api/alerts/*, /api/regime
 
 # Serve the built frontend (npm run build) — added last so /api routes win.
 # SPA fallback: unknown non-/api GETs return index.html so deep links

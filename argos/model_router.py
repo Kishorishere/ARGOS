@@ -181,6 +181,10 @@ AGENT_MODEL_MAP: dict[str, ModelConfig] = {
     "edge_gate":    _build(GEMINI_KEY_C, GEMINI_FLASH_LITE,
                            tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
 
+    # Optional daily-brief summarizer (BRIEF_LLM_SUMMARY=1) — cheapest tier.
+    "brief":        _build(GEMINI_KEY_C, GEMINI_FLASH_LITE,
+                           tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
+
     # Debate — SYMMETRIC. Same primary model + same chain.
     "bull": _build(GEMINI_KEY_A, GEMINI_FLASH,
                    tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),

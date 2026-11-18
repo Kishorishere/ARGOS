@@ -53,7 +53,8 @@ def _num(d: dict | None, *path: str) -> float | None:
         return None
 
 
-def _triggers(ticker: str, as_of: str, bars: list[dict]) -> tuple[list[dict], list[str]]:
+def _triggers(ticker: str, as_of: str, bars: list[dict],
+              include_network: bool = True) -> tuple[list[dict], list[str]]:
     """Cheap triggers only: technical (on the loaded bars), scheduled
     (earnings calendar), news (Finnhub). The EDGAR Form-4 'fundamental'
     trigger is too slow for the hot path and is left to the dashboard."""
@@ -64,7 +65,7 @@ def _triggers(ticker: str, as_of: str, bars: list[dict]) -> tuple[list[dict], li
         fired += [t.to_dict() for t in technical.check_bars(ticker, as_of, bars)]
     except Exception as e:  # noqa: BLE001
         errors.append(f"technical: {e}")
-    for name in ("scheduled", "news"):
+    for name in (("scheduled", "news") if include_network else ()):
         try:
             mod = __import__(f"argos.triggers.{name}", fromlist=["check"])
             fired += [t.to_dict() for t in mod.check(ticker, as_of)]
@@ -114,7 +115,12 @@ def evaluate(state: FuseState) -> dict:
     else:
         reasons.append("no OHLCV — cannot pre-screen, proceeding")
 
-    fired, trig_errors = _triggers(ticker, as_of, bars)
+    # `pregate_technical_only` (watchlist scans / screener): skip the per-ticker
+    # earnings-calendar + Finnhub calls; callers handle earnings separately.
+    if state.get("pregate_technical_only"):
+        fired, trig_errors = _triggers(ticker, as_of, bars, include_network=False)
+    else:
+        fired, trig_errors = _triggers(ticker, as_of, bars)
     checks["triggers"] = [{"kind": t.get("kind"), "direction": t.get("direction"),
                            "detail": t.get("detail")} for t in fired]
     if trig_errors:

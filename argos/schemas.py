@@ -268,3 +268,14 @@ class FinalDecision(BaseModel):
         description="Kelly-fractional sizing breakdown (populated by node)")
     sizing_llm_original: Optional[float] = Field(default=None,
         description="What the LLM originally guessed before Kelly override")
+
+
+# ── Daily brief summary (optional, BRIEF_LLM_SUMMARY=1) ─────────────────────
+
+class BriefSummary(BaseModel):
+    """Five-bullet digest of the deterministic daily brief. The LLM may only
+    restate what the brief JSON contains — numbers are never recomputed."""
+
+    bullets: list[str] = Field(max_length=5, description="≤5 short bullets, most urgent first")
+    confidence: float = Field(ge=0.0, le=1.0, description="Confidence the bullets faithfully reflect the JSON")
+    reasoning: str = Field(description="One sentence on what was prioritized and why")
