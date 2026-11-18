@@ -49,7 +49,7 @@ def system_status() -> dict:
         "service": "argos-terminal",
         "market": current_market(),
         "market_label": market_label(),
-        "max_debate_rounds": int(os.environ.get("MAX_DEBATE_ROUNDS", "2")),
+        "max_debate_rounds": int(os.environ.get("MAX_DEBATE_ROUNDS", "1")),
         "llm_cache": cache_stats(),
         "kronos": _kronos_status(),
         "journals": _journal_counts(),

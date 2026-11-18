@@ -30,7 +30,7 @@ BEAR_PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "bear_advocate.md"
 
 
 def _load_prompt(path: Path) -> str:
-    return path.read_text()
+    return path.read_text(encoding="utf-8")
 
 
 def _format_bull_prompt(state: FuseState) -> str:
@@ -55,7 +55,7 @@ def _render_technicals_signal(sig: dict) -> str:
     indicator values in their own arguments and rebuttals.
     """
     snap_dict = sig.get("indicator_snapshot") if isinstance(sig, dict) else None
-    header = {k: v for k, v in sig.items() if k != "indicator_snapshot"} if isinstance(sig, dict) else sig
+    header = {k: v for k, v in sig.items() if k not in _META_KEYS} if isinstance(sig, dict) else sig
     parts = [f"Analyst take: {header}"]
     if snap_dict:
         try:
@@ -64,6 +64,30 @@ def _render_technicals_signal(sig: dict) -> str:
         except Exception as e:
             parts.append(f"(IndicatorSnapshot rehydration failed: {e})")
     return "\n\n".join(parts)
+
+
+_META_KEYS = ("indicator_snapshot", "news", "data")
+
+
+def _render_plain_signal(key: str, sig: dict) -> str:
+    """Analyst header without bulky metadata, plus the citable evidence the
+    analyst's [N#]/[F#] references point at (compact)."""
+    header = {k: v for k, v in sig.items() if k not in _META_KEYS}
+    parts = [f"Analyst take: {header}"]
+    if key == "sentiment_signal":
+        heads = ((sig.get("news") or {}).get("headlines") or [])[:8]
+        if heads:
+            parts.append("Headlines: " + " | ".join(
+                f"[{h.get('id')}] {(h.get('datetime') or '')[:10]} {h.get('headline')}" for h in heads))
+    elif key == "fundamentals_signal":
+        data = sig.get("data") or {}
+        if data.get("source") == "sec_edgar_xbrl" and data.get("ok"):
+            try:
+                from argos.fundamentals.us_xbrl import format_block
+                parts.append(format_block(data))
+            except Exception:  # noqa: BLE001
+                pass
+    return "\n".join(parts)
 
 
 def _build_analyst_summary(state: FuseState) -> str:

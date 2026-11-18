@@ -70,15 +70,24 @@ def cost_today() -> dict:
             out += int(totals.get("output_tokens") or 0)
             calls += int(totals.get("calls") or 0)
             n_records += 1
-    total = inp + out
+    # Authoritative spend = the per-call spend log (covers unsaved runs and
+    # backtests too). Journal totals are kept as `journal_*` for comparison.
+    from argos.budget import daily_budget, remaining_today, spend_on
+    spend = spend_on(today)
+    total = spend["total_tokens"]
     usd = (total / 1000.0) * USD_PER_1K_TOKENS
+    budget = daily_budget()
     return {
         "date": today,
         "n_records": n_records,
-        "input_tokens": inp,
-        "output_tokens": out,
+        "input_tokens": spend["input_tokens"],
+        "output_tokens": spend["output_tokens"],
         "total_tokens": total,
-        "calls": calls,
+        "calls": spend["calls"],
+        "journal_total_tokens": inp + out,
+        "journal_calls": calls,
+        "budget_tokens": budget if budget > 0 else None,
+        "remaining_tokens": remaining_today(),
         "usd_estimate": round(usd, 4),
         "usd_per_1k_tokens": USD_PER_1K_TOKENS,
     }

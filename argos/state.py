@@ -71,6 +71,10 @@ class FuseState(TypedDict, total=False):
     # "triggers": [...], "reasoning": str}. When proceed=False the graph
     # short-circuits to HOLD and skips bull/bear/judge/risk/PM.
     gate_verdict: dict[str, Any] | None
+    # Rule-based pre-gate (argos.nodes.pregate) — runs before the analysts.
+    pregate_verdict: dict[str, Any] | None
+    # Caller override: convene the committee even if the pre-gate would skip.
+    force_committee: bool
 
     # --- Blind judge (U1) ---
     judge_verdict: dict[str, Any] | None

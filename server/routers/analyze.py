@@ -34,6 +34,20 @@ class AnalyzeRequest(BaseModel):
     # on an existing position; horizon is ignored.
     holding_mode: str | None = Field("entry", pattern="^(entry|manage)$")
     horizon_days: int | None = Field(None, ge=1, le=3650)
+    # Convene the committee even if the rule-based pre-gate would skip.
+    force: bool = False
+
+
+@router.get("/estimate/{ticker}")
+def estimate(ticker: str) -> dict:
+    """Expected tokens for one convened decision + today's remaining budget.
+    (A pre-gate skip costs 0 tokens; this is the cost if the committee runs.)"""
+    from argos.budget import daily_budget, estimate_decision_tokens, remaining_today
+    est = estimate_decision_tokens()
+    b = daily_budget()
+    return {"ticker": ticker.upper(), **est,
+            "budget_tokens": b if b > 0 else None,
+            "remaining_tokens": remaining_today()}
 
 
 @router.post("/{ticker}")
@@ -42,6 +56,16 @@ def start_analyze(ticker: str, req: AnalyzeRequest | None = None) -> dict:
         raise HTTPException(status_code=400, detail="ticker required")
     req = req or AnalyzeRequest()
     as_of = req.as_of or _today_iso()
+
+    from argos.budget import estimate_decision_tokens, remaining_today
+    remaining = remaining_today()
+    est = estimate_decision_tokens()["estimate_tokens"]
+    if remaining is not None and remaining < est:
+        raise HTTPException(status_code=429, detail={
+            "error": "budget_exceeded", "remaining_tokens": remaining,
+            "estimate_tokens": est,
+            "message": f"Daily token budget: {remaining} left, a committee run needs ~{est}.",
+        })
     try:
         run_id = start_run({
             "market": req.market,
@@ -52,6 +76,7 @@ def start_analyze(ticker: str, req: AnalyzeRequest | None = None) -> dict:
             "live": as_of == _today_iso(),
             "holding_mode": req.holding_mode or "entry",
             "horizon_days": req.horizon_days,
+            "force": req.force,
         })
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(e)) from e

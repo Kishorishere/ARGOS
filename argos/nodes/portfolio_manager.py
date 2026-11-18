@@ -31,7 +31,7 @@ DEFAULT_TRAIL_ATR = 3.0     # Chandelier-style trail: 3×ATR (~10% at 3% ATR)
 
 
 def _load_prompt() -> str:
-    return PROMPT_PATH.read_text()
+    return PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def _format_prompt(state: FuseState) -> str:
@@ -41,24 +41,67 @@ def _format_prompt(state: FuseState) -> str:
     )
 
 
+def _clip(text: object, n: int) -> str:
+    t = " ".join(str(text or "").split())
+    return t if len(t) <= n else t[: n - 1] + "…"
+
+
+def _signal_line(name: str, sig: dict | None) -> str:
+    if not sig:
+        return f"- {name}: (no output)"
+    head = sig.get("signal") or sig.get("position") or "?"
+    conf = sig.get("confidence")
+    conf_s = f"{float(conf):.2f}" if isinstance(conf, (int, float)) else "?"
+    factors = "; ".join(_clip(f, 90) for f in (sig.get("key_factors") or [])[:3])
+    line = f"- {name}: {head} (conf {conf_s})"
+    if factors:
+        line += f" — {factors}"
+    why = sig.get("reasoning")
+    if why:
+        line += f"\n    why: {_clip(why, 280)}"
+    return line
+
+
+def _technicals_numbers(sig: dict | None) -> str:
+    snap = (sig or {}).get("indicator_snapshot") or {}
+    if not snap:
+        return ""
+    mom, trend, vol = snap.get("momentum") or {}, snap.get("trend") or {}, snap.get("volatility") or {}
+    def f(x, nd=2):
+        return f"{x:.{nd}f}" if isinstance(x, (int, float)) else "n/a"
+    return (f"    numbers: RSI14 {f(mom.get('rsi_14'), 1)} · MACD hist {f(trend.get('macd_hist'))} · "
+            f"ADX {f(trend.get('adx_14'), 1)} · ATR% {f(vol.get('atr_pct'))} · "
+            f"vol20d {f(vol.get('realized_vol_20d_ann'), 1)}% · net bias {f(snap.get('net_bias_score'))}")
+
+
 def _build_full_trail(state: FuseState) -> str:
-    """Build a summary of all upstream outputs for the Portfolio Manager."""
-    parts = []
-    for key, name in [
-        ("fundamentals_signal", "Fundamentals Analyst"),
-        ("sentiment_signal", "Sentiment Analyst"),
-        ("technicals_signal", "Technicals Analyst"),
-        ("bull_argument", "Bull Advocate"),
-        ("bear_argument", "Bear Advocate"),
-        ("judge_verdict", "Blind Judge (independent verdict on debate)"),
-        ("risk_verdict", "Risk Manager"),
-    ]:
-        data = state.get(key)
-        if data:
-            parts.append(f"### {name}\n{data}")
+    """Compact digest of every upstream output for the Portfolio Manager.
+
+    The old version pasted each upstream dict verbatim — including the
+    full multi-timeframe indicator snapshot — and then the debate a second
+    time; the PM prompt was ~35 KB (~37% of all tokens spent). The PM needs
+    each voice's call, confidence, top factors and a short why; the full
+    objects stay in the journal for audit.
+    """
+    lines = [
+        _signal_line("Fundamentals", state.get("fundamentals_signal")),
+        _signal_line("Sentiment", state.get("sentiment_signal")),
+        _signal_line("Technicals", state.get("technicals_signal")),
+    ]
+    nums = _technicals_numbers(state.get("technicals_signal"))
+    if nums:
+        lines.append(nums)
+    for key, name in (("bull_argument", "Bull (final round)"),
+                      ("bear_argument", "Bear (final round)")):
+        arg = state.get(key) or {}
+        if arg:
+            lines.append(
+                f"- {name}: {arg.get('position', '?')} (conf {float(arg.get('confidence', 0)):.2f})"
+                f"\n    strongest evidence: {_clip(arg.get('strongest_evidence'), 220)}"
+                f"\n    why: {_clip(arg.get('reasoning'), 280)}")
         else:
-            parts.append(f"### {name}\n(No output)")
-    return "\n\n".join(parts)
+            lines.append(f"- {name}: (no output)")
+    return "\n".join(lines)
 
 
 def _extract_atr_pct(state: FuseState) -> float | None:
@@ -71,12 +114,17 @@ def _extract_atr_pct(state: FuseState) -> float | None:
 
 
 def _build_debate_summary(state: FuseState) -> str:
-    """Format the debate transcript for the Portfolio Manager."""
-    transcript = state.get("debate_transcript", [])
+    """Earlier debate rounds only — the final round is already in the
+    digest. Returns "" for a single-round debate (the default)."""
+    transcript = state.get("debate_transcript", []) or []
     if not transcript:
-        return "(No debate transcript available)"
+        return ""
+    last_round = max((e.get("round", 1) for e in transcript), default=1)
+    earlier = [e for e in transcript if e.get("round", 1) < last_round]
+    if not earlier:
+        return ""
     parts = []
-    for entry in transcript:
+    for entry in earlier:
         side = entry.get("side", "?").upper()
         pos = entry.get("position", "?")
         conf = entry.get("confidence", 0)
@@ -216,9 +264,9 @@ def portfolio_manager_node(state: FuseState) -> dict:
         user_message = (
             f"Final decision for {state['ticker']} as of {state['as_of_date']}.\n\n"
             f"{intent_block}\n"
-            f"## Full Reasoning Trail\n{full_trail}\n\n"
-            f"## Debate Transcript\n{debate_summary}\n\n"
-            f"{mhf_block}"
+            f"## Committee Digest\n{full_trail}\n\n"
+            + (f"## Earlier Debate Rounds\n{debate_summary}\n\n" if debate_summary else "")
+            + f"{mhf_block}"
             f"{judge_block}"
             f"{atr_block}\n"
             f"## Risk Manager Constraint\n"
@@ -255,6 +303,9 @@ def portfolio_manager_node(state: FuseState) -> dict:
             judge_confidence=float((state.get("judge_verdict") or {}).get("confidence", 0.5)),
             judge_side=(state.get("judge_verdict") or {}).get("winner_side", "tie"),
             risk_max_position_size=float(risk_verdict.get("max_position_size", 0.0)),
+            realized_vol_20d_ann=(snap.get("volatility") or {}).get("realized_vol_20d_ann"),
+            horizon_days=int(state.get("horizon_days") or 5),
+            kronos_available=bool(kronos),
         )
         kelly_out = compute_size(sizing_inputs)
         llm_size = decision_dict["position_size"]
@@ -267,7 +318,10 @@ def portfolio_manager_node(state: FuseState) -> dict:
         # override with a specific, reasoned value.
         if decision_dict["action"] == "buy" and decision_dict["position_size"] > 0:
             if decision_dict.get("stop_loss_pct") is None:
-                decision_dict["stop_loss_pct"] = DEFAULT_STOP_PCT
+                # Stop consistent with the sizing rule (2×ATR); flat 8% only
+                # if the sizer couldn't compute a distance.
+                decision_dict["stop_loss_pct"] = (
+                    kelly_out.get("stop_distance_pct") or DEFAULT_STOP_PCT)
             if decision_dict.get("trailing_stop_atr") is None:
                 decision_dict["trailing_stop_atr"] = DEFAULT_TRAIL_ATR
             if decision_dict.get("time_stop_bars") is None:

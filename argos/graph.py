@@ -2,6 +2,8 @@
 LangGraph Graph Definition — Argos pipeline.
 
 Topology (per §6 of build spec):
+0. Exit manager (open positions) → rule-based PRE-GATE (no LLM): on a
+   quiet day short-circuit to HOLD before any analyst runs
 1. Three analysts run in PARALLEL: Fundamentals, Sentiment, Technicals
 2. Multi-horizon forecast (P17)
 3. Edge gate (selective reasoning): on skip, short-circuit to HOLD and END
@@ -34,6 +36,7 @@ from argos.nodes.edge_gate import (
 from argos.nodes.exit_manager import exit_manager_node, should_short_circuit_exit
 from argos.nodes.forecast import forecast_node
 from argos.nodes.judge import judge_node
+from argos.nodes.pregate import pregate_hold, pregate_node, should_skip_committee
 from argos.nodes.risk_manager import risk_manager_node, should_veto
 from argos.nodes.portfolio_manager import portfolio_manager_node, veto_short_circuit
 from argos.portfolio import load_portfolio
@@ -87,7 +90,7 @@ def should_debate_again(state: FuseState) -> str:
     the Bull Advocate for the next round.
     """
     current_round = state.get("debate_round", 1)
-    max_rounds = state.get("max_debate_rounds") or int(os.environ.get("MAX_DEBATE_ROUNDS", "2"))
+    max_rounds = state.get("max_debate_rounds") or int(os.environ.get("MAX_DEBATE_ROUNDS", "1"))
     if current_round > max_rounds:
         return "done"
     return "bull_again"
@@ -109,6 +112,8 @@ def build_graph() -> StateGraph:
     # ── Add nodes ────────────────────────────────────────────────────────
     graph.add_node("exit_manager", exit_manager_node)         # U11: manage open position
     graph.add_node("exit_short_circuit", exit_short_circuit)  # U11: direct SELL path
+    graph.add_node("pregate", pregate_node)                   # rule-based, 0 LLM calls
+    graph.add_node("pregate_hold", pregate_hold)
     graph.add_node("analyst_router", analyst_router)
 
     # Analysts (fan-out targets — run in parallel)
@@ -142,9 +147,16 @@ def build_graph() -> StateGraph:
     # From exit_manager: either exit-now shortcut, or continue to analysts
     graph.add_conditional_edges(
         "exit_manager", should_short_circuit_exit,
-        {"exit_now": "exit_short_circuit", "continue": "analyst_router"},
+        {"exit_now": "exit_short_circuit", "continue": "pregate"},
     )
     graph.add_edge("exit_short_circuit", END)
+
+    # Pre-gate: skip the whole committee (analysts included) on quiet days.
+    graph.add_conditional_edges(
+        "pregate", should_skip_committee,
+        {"skip": "pregate_hold", "proceed": "analyst_router"},
+    )
+    graph.add_edge("pregate_hold", END)
 
     # Fan-out: router → all three analysts in parallel
     graph.add_conditional_edges("analyst_router", _route_to_analysts, ANALYST_NODES)
@@ -219,11 +231,13 @@ def create_initial_state(
         bull_argument=None,
         bear_argument=None,
         debate_round=1,
-        max_debate_rounds=int(os.environ.get("MAX_DEBATE_ROUNDS", "2")),
+        max_debate_rounds=int(os.environ.get("MAX_DEBATE_ROUNDS", "1")),
         debate_transcript=[],
         exit_decision=None,
         multi_horizon_forecast=None,
         gate_verdict=None,
+        pregate_verdict=None,
+        force_committee=False,
         judge_verdict=None,
         risk_verdict=None,
         final_decision=None,

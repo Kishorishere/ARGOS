@@ -142,10 +142,26 @@ def _run(params: dict, run_id: str) -> None:
         hz = params.get("horizon_days")
         if isinstance(hz, int) and hz > 0:
             state["horizon_days"] = hz
+        # Pre-gate override: an explicit "force" from the caller convenes the
+        # committee even on a quiet day (still subject to the token budget).
+        state["force_committee"] = bool(params.get("force", False))
         graph = _get_graph()
 
+        # Fresh per-decision token counter in THIS thread (snapshot() in
+        # build_record reads it). Without this, live runs never reset it.
+        from argos.token_usage import start_decision
+        start_decision()
+
         final_state: dict[str, Any] = dict(state)
-        for update in graph.stream(state, stream_mode="updates"):
+        # Stream BOTH modes: "updates" drives the per-node SSE events, and
+        # "values" carries the reducer-merged state. Merging updates by hand
+        # with dict.update() clobbered the accumulating fields (`errors`,
+        # `analyst_prompts`) — only the last node's errors survived.
+        for mode, update in graph.stream(state, stream_mode=["updates", "values"]):
+            if mode == "values":
+                if isinstance(update, dict):
+                    final_state = dict(update)
+                continue
             # langgraph yields {node_name: partial_state} (or batched lists)
             if isinstance(update, list):
                 items = [it for u in update for it in (u.items() if isinstance(u, dict) else [])]
@@ -156,14 +172,13 @@ def _run(params: dict, run_id: str) -> None:
             for node, delta in items:
                 if node in ("__end__", "__start__", "__interrupt__"):
                     continue
-                if isinstance(delta, dict):
-                    final_state.update(delta)
+                round_state = {**final_state, **delta} if isinstance(delta, dict) else final_state
                 st.push(
                     "node",
                     {
                         "node": node,
                         "delta": _safe_delta(node, delta),
-                        "round": _round_of(final_state, delta) if node in ("bull", "bear") else None,
+                        "round": _round_of(round_state, delta) if node in ("bull", "bear") else None,
                     },
                 )
 

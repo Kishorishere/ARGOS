@@ -89,6 +89,26 @@ def _indicator_composite(technicals_signal: dict | None) -> dict:
     }
 
 
+def _run_config(final_state: dict) -> dict:
+    import os
+    try:
+        from argos.model_router import AGENT_MODEL_MAP
+        models = {a: f"{c.provider}/{c.model_name}" for a, c in AGENT_MODEL_MAP.items()}
+    except Exception:  # noqa: BLE001
+        models = {}
+    env = {k: os.environ.get(k) for k in (
+        "MARKET", "PREGATE_ENABLED", "EDGE_GATE_ENABLED", "MAX_DEBATE_ROUNDS",
+        "KRONOS_CONTEXT_BARS", "LLM_CACHE_ENABLED", "DAILY_TOKEN_BUDGET")}
+    return {
+        "env": env,
+        "max_debate_rounds": final_state.get("max_debate_rounds"),
+        "holding_mode": final_state.get("holding_mode"),
+        "horizon_days": final_state.get("horizon_days"),
+        "force_committee": final_state.get("force_committee"),
+        "primary_models": models,
+    }
+
+
 def build_record(
     ticker: str,
     date: str,
@@ -108,6 +128,8 @@ def build_record(
         "ticker": ticker,
         "date": date,
         "run_id": final_state.get("run_id"),
+        # ── Reproducibility: toggles + pinned models that produced this ──
+        "run_config": _run_config(final_state),
         # ── Input data summary ──
         "ohlcv_summary": ohlcv_summary,
         # ── Portfolio context passed to the risk manager ──
@@ -127,6 +149,7 @@ def build_record(
         # When proceed=False the downstream debate/judge/risk/PM fields will
         # be absent and `final_decision.action == "hold"` with gate rationale.
         "gate_verdict": final_state.get("gate_verdict"),
+        "pregate_verdict": final_state.get("pregate_verdict"),
         # ── Indicator trace: every fired signal + composite scores ──
         "indicator_composite": _indicator_composite(technicals_signal),
         "indicator_signals_fired": _flatten_indicator_signals(technicals_signal),

@@ -28,10 +28,18 @@ class RunRequest(BaseModel):
     date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
     max_debate_rounds: int | None = Field(None, ge=1, le=10)
     persist: bool = True
+    force: bool = False
 
 
 @router.post("")
 def create_run(req: RunRequest) -> dict:
+    from argos.budget import estimate_decision_tokens, remaining_today
+    remaining = remaining_today()
+    est = estimate_decision_tokens()["estimate_tokens"]
+    if remaining is not None and remaining < est:
+        raise HTTPException(status_code=429, detail={
+            "error": "budget_exceeded", "remaining_tokens": remaining,
+            "estimate_tokens": est})
     try:
         run_id = start_run(
             {
@@ -40,6 +48,7 @@ def create_run(req: RunRequest) -> dict:
                 "date": req.date,
                 "max_debate_rounds": req.max_debate_rounds,
                 "persist": req.persist,
+                "force": req.force,
             }
         )
     except Exception as e:  # noqa: BLE001

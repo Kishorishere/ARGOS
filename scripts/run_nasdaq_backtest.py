@@ -54,7 +54,11 @@ from argos.token_usage import start_decision as reset_tokens  # noqa: E402
 from run_backtest import _build_ohlcv_summary, generate_trading_dates  # noqa: E402
 
 DEFAULT_UNIVERSE_PATH = REPO_ROOT / "data" / "universe" / "nasdaq_focus.json"
-DEFAULT_OUTPUT_ROOT = REPO_ROOT / "logs" / "decisions" / "nasdaq_focus"
+# v2 = after the 2026-11 audit fixes (dated news + EDGAR fundamentals, no
+# fake grounding, pre-gate, 1 debate round, PM digest, sizing units fix).
+# Journals in logs/decisions/nasdaq_focus/ are the pre-fix baseline arm —
+# never write new runs there or the comparison is contaminated.
+DEFAULT_OUTPUT_ROOT = REPO_ROOT / "logs" / "decisions" / "nasdaq_focus_v2"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -103,14 +107,21 @@ def _apply_cadence(dates: list[str], cadence: str) -> list[str]:
 
 
 def _print_plan(tickers: list[str], dates: list[str], output_root: Path) -> None:
-    n_calls_est = len(tickers) * len(dates) * 8  # ~8 LLM calls per (ticker, date)
-    # Rough $ estimate for gpt-4o mid-tier: ~$0.005 per call on average
-    est_cost_usd = n_calls_est * 0.005
+    from argos.budget import daily_budget, estimate_decision_tokens, remaining_today
+    n_dec = len(tickers) * len(dates)
+    est = estimate_decision_tokens()
+    per = est["estimate_tokens"]
+    n_calls_est = n_dec * 7  # 3 analysts + bull + bear + judge + risk + PM (1 debate round) ≈ 7-8
     logger.info("-" * 60)
     logger.info("Plan: %d tickers × %d trading days = %d decision points",
-                len(tickers), len(dates), len(tickers) * len(dates))
-    logger.info("Est. LLM calls (cold run): ~%d", n_calls_est)
-    logger.info("Est. cost (gpt-4o mid-tier, cold): ~$%.2f", est_cost_usd)
+                len(tickers), len(dates), n_dec)
+    logger.info("Est. tokens if EVERY decision convenes: ~%d (%d/decision, %s)",
+                n_dec * per, per, est["basis"])
+    logger.info("  (the rule-based pre-gate skips quiet days at 0 tokens — actual is lower)")
+    logger.info("Est. LLM calls (cold, all convened): ~%d", n_calls_est)
+    b = daily_budget()
+    if b > 0:
+        logger.info("Daily token budget: %d, remaining today: %s", b, remaining_today())
     logger.info("Output root: %s", output_root)
     stats = cache_stats()
     if stats.get("enabled"):

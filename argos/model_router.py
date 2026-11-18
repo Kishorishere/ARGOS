@@ -32,8 +32,14 @@ Provider = Literal[
 ]
 
 
-# Agents that need live-web grounding (news, filings, guidance).
-GROUNDED_AGENTS = {"fundamentals", "sentiment"}
+# Agents with live-web grounding. EMPTY by design: binding google_search
+# and then calling .with_structured_output() silently drops the tool (the
+# structured-output wrapper rebuilds the call kwargs without `tools`), so
+# "grounded" agents were really answering from training memory. Analysts
+# now get dated, citable data injected instead — Finnhub headlines
+# (sentiment) and SEC EDGAR XBRL facts (fundamentals) — which is cheaper,
+# reproducible, and look-ahead-safe in backtests.
+GROUNDED_AGENTS: set[str] = set()
 
 
 @dataclass(frozen=True)
@@ -155,10 +161,10 @@ def _build(primary_key: str, model: str, grounded: bool = False,
 # Debate symmetry invariant: Bull and Bear MUST share the same primary model
 # (asymmetry re-introduces the model-prior confidence gap we hit on NEPSE).
 AGENT_MODEL_MAP: dict[str, ModelConfig] = {
-    # Grounded analysts — flash with Google Search grounding
-    "fundamentals": _build(GEMINI_KEY_OCR1, GEMINI_FLASH, grounded=True,
+    # Analysts over injected data (no web grounding — see GROUNDED_AGENTS)
+    "fundamentals": _build(GEMINI_KEY_OCR1, GEMINI_FLASH,
                            tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
-    "sentiment":    _build(GEMINI_KEY_OCR2, GEMINI_FLASH, grounded=True,
+    "sentiment":    _build(GEMINI_KEY_OCR2, GEMINI_FLASH,
                            tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
 
     # Fast/cheap flash agents
@@ -336,6 +342,12 @@ class FallbackLLM:
                     return self._structured_schema(**hit)
                 except Exception:
                     return hit
+
+        # Hard token budget (daily + per-decision). Raised BEFORE the
+        # provider loop so it is never mistaken for a provider failure and
+        # "retried" down the fallback chain.
+        from argos.budget import check_before_call
+        check_before_call(self._agent_name or "?")
 
         last_err: Exception | None = None
         for i, (llm, label) in enumerate(zip(self._llms, self._labels)):
