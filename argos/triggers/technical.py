@@ -204,6 +204,13 @@ def check(ticker: str, as_of: str) -> list[Trigger]:
     bars = _load_closes(ticker, as_of)
     if not bars:
         return []
+    return check_bars(ticker, as_of, bars)
+
+
+def check_bars(ticker: str, as_of: str, bars: list[dict]) -> list[Trigger]:
+    """Same checks on an already-loaded OHLCV list (no second download)."""
+    if not bars:
+        return []
     out: list[Trigger] = []
     for fn in (_rsi_crosses, _donchian_break, _bb_squeeze, _volume_spike, _ma_cross):
         try:

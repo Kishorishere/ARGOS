@@ -39,6 +39,9 @@ class Trigger:
     magnitude: float                # kind-specific numeric (RSI value, days-to-event, z-score, …)
     detail: str                     # one-line human-readable (cite the number)
     source: TriggerSource
+    # How loudly the UI should surface it: "high" = act today (e.g.
+    # earnings within 2 days → gap risk), "medium" = this week, "low" = FYI.
+    severity: str = "low"
 
     def to_dict(self) -> dict:
         return asdict(self)

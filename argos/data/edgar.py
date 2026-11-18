@@ -278,7 +278,9 @@ def _parse_form4_xml(xml: str, ticker: str, accession: str, filed_at: str, url: 
     return out
 
 
-def recent_form4s(ticker: str, limit: int = 10, max_fetch: int = 20) -> list[Form4Event]:
+def recent_form4s(ticker: str, limit: int = 10, max_fetch: int = 20,
+                  filed_from: str | None = None,
+                  filed_to: str | None = None) -> list[Form4Event]:
     """Return the latest `limit` non-derivative Form 4 transactions for
     the ticker's issuer. Fetches up to `max_fetch` Form 4 filings
     (each may contain multiple transactions). Empty on any failure.
@@ -302,8 +304,13 @@ def recent_form4s(ticker: str, limit: int = 10, max_fetch: int = 20) -> list[For
     if not forms:
         return []
 
+    # Optional filing-date window (ISO strings compare correctly). The
+    # trigger only looks at a 5-day window; without this it downloaded the
+    # 25 newest Form-4 XMLs regardless of date (~40s per ticker cold).
     picks = [(forms[i], dates[i], accs[i]) for i in range(len(forms))
-             if forms[i] == "4"][:max_fetch]
+             if forms[i] == "4"
+             and (filed_from is None or dates[i] >= filed_from)
+             and (filed_to is None or dates[i] <= filed_to)][:max_fetch]
     if not picks:
         return []
 

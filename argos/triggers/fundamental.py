@@ -32,20 +32,25 @@ def _usd_value(event) -> float:
 
 def check(ticker: str, as_of: str) -> list[Trigger]:
     try:
+        as_of_dt = datetime.strptime(as_of, "%Y-%m-%d").date()
+    except ValueError:
+        return []
+    window_start = as_of_dt - timedelta(days=WINDOW_DAYS)
+
+    try:
         from argos.data.edgar import recent_form4s
-        events = recent_form4s(ticker, limit=50, max_fetch=25)
+        # Form 4 is filed on/after the transaction (due within 2 business
+        # days), so filings dated inside the window cover every in-window
+        # transaction. Only those XMLs are fetched.
+        events = recent_form4s(ticker, limit=50, max_fetch=25,
+                               filed_from=window_start.isoformat(),
+                               filed_to=as_of_dt.isoformat())
     except Exception as e:  # noqa: BLE001
         logger.debug("fundamental trigger: edgar fetch failed on %s: %s", ticker, e)
         return []
 
     if not events:
         return []
-
-    try:
-        as_of_dt = datetime.strptime(as_of, "%Y-%m-%d").date()
-    except ValueError:
-        return []
-    window_start = as_of_dt - timedelta(days=WINDOW_DAYS)
 
     acquires = []
     disposes = []
