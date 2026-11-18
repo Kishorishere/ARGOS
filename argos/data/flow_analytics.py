@@ -30,18 +30,25 @@ FLOORSHEET_DIR = Path(__file__).resolve().parents[2] / "data" / "floorsheet"
 BLOCK_TRADE_NPR = 500_000    # NPR 5 lakh = institutional threshold
 
 
-@lru_cache(maxsize=64)
 def _load_day_rows(d: str) -> list[dict]:
     """Load one day's floorsheet as raw dicts.
 
-    lru_cache: same day is queried by every ensemble source AND across
-    every ticker in a universe rank; parsing the JSONL 132× is silly.
+    Cached: the same day is queried by every ensemble source AND across
+    every ticker in a universe rank; parsing the JSONL 132× is silly. The
+    cache key includes the resolved path and mtime — keying on the date
+    alone served stale rows after the file was rewritten (and across test
+    directories).
     """
     p = FLOORSHEET_DIR / f"{d}.jsonl"
     if not p.exists():
         return []
+    return _load_day_rows_cached(str(p), p.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=64)
+def _load_day_rows_cached(path: str, _mtime_ns: int) -> list[dict]:
     out = []
-    for line in p.read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.strip():
             try:
                 out.append(json.loads(line))

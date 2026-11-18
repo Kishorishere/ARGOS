@@ -52,6 +52,38 @@ def _synthetic_ohlcv(n: int = 120) -> dict:
     }
 
 
+@pytest.fixture(autouse=True)
+def _offline_data(monkeypatch):
+    """Keep the e2e graph fully offline: canned headlines, canned EDGAR
+    fundamentals, no trigger network calls, committee always convened."""
+    from argos.data import news as news_mod
+    from argos.fundamentals import us_xbrl
+    from argos.nodes import pregate
+
+    def fake_news(ticker, days=7, limit=20, as_of=None):
+        return {"ticker": ticker, "from": "2024-04-24", "to": as_of or "2024-05-01",
+                "items": [{"ticker": ticker, "headline": "Company beats estimates",
+                           "summary": "", "source": "Test", "category": "company",
+                           "url": "https://example.test/n1",
+                           "datetime": "2024-04-30T12:00:00Z", "image": None,
+                           "related": ticker}], "cached": True}
+
+    def fake_fund(ticker, as_of, price=None):
+        return {"ok": True, "ticker": ticker, "as_of": as_of, "cik": 1, "entity": "Test Co",
+                "latest_quarter_end": "2024-03-30", "latest_quarter_filed": "2024-04-25",
+                "latest_quarter_derived": False, "revenue_q": 9.0e10, "revenue_yoy_q": 0.05,
+                "revenue_ttm": 3.8e11, "net_income_q": 2.3e10, "net_income_ttm": 9.7e10,
+                "eps_diluted_q": 1.5, "eps_diluted_ttm": 6.4, "gross_margin_q": 0.46,
+                "operating_margin_q": 0.30, "fcf_ttm": 1.0e11, "equity": 7.5e10,
+                "long_term_debt": 9.5e10, "cash": 3.0e10, "debt_to_equity": 1.27,
+                "price": price, "pe_ttm": 28.0, "sources": {}}
+
+    monkeypatch.setattr(news_mod, "recent_news", fake_news)
+    monkeypatch.setattr(us_xbrl, "point_in_time_fundamentals", fake_fund)
+    monkeypatch.setattr(pregate, "_triggers", lambda t, a, b: ([], []))
+    monkeypatch.setenv("PREGATE_ENABLED", "0")
+
+
 # ── Canned LLM ─────────────────────────────────────────────────────────────
 
 
