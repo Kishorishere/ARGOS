@@ -50,6 +50,7 @@ from server.routers import (  # noqa: E402
     overrides,
     ownership,
     reports,
+    review,
     runs,
     snapshot,
     strategies,
@@ -107,6 +108,7 @@ app.include_router(positions.router)     # /api/positions (CRUD, marks, import, 
 app.include_router(plan.router)          # GET /api/plan/{ticker}
 app.include_router(alerts.router)        # /api/brief, /api/alerts/*, /api/regime
 app.include_router(strategies.router)    # /api/strategies/summary, /api/strategies/signals
+app.include_router(review.router)        # /api/review, /api/review/send
 
 # Serve the built frontend (npm run build) — added last so /api routes win.
 # SPA fallback: unknown non-/api GETs return index.html so deep links
