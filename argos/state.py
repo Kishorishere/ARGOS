@@ -31,6 +31,17 @@ class FuseState(TypedDict, total=False):
     as_of_date: str
     run_id: str
 
+    # --- Trader intent (set by caller; the pipeline uses them to constrain
+    # and frame the final decision) ---
+    # holding_mode: "entry" = flat, considering a BUY; "manage" = already
+    # hold the position, considering SELL vs HOLD. If omitted, defaults to
+    # "entry" and a buy-side decision is allowed.
+    holding_mode: str
+    # horizon_days: how long we plan to hold if we enter. Only meaningful
+    # in holding_mode="entry". Units are days on the backend; the frontend
+    # converts weeks/months/years → days.
+    horizon_days: int
+
     # --- Raw data ---
     ohlcv_window: dict[str, Any]  # raw price/volume data for this cycle
 

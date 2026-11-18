@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { JournalRecord } from "../../types/record";
 import { fmtTs, num } from "../../lib/format";
 import { Chip, Panel } from "../ui";
@@ -6,6 +7,7 @@ import ForecastPanel from "./ForecastPanel";
 import { DebateTheater, JudgeCard } from "./DebateAndJudge";
 import { DecisionHero, ErrorsList, RiskPanel } from "./RiskAndDecision";
 import JsonDrawer from "./JsonDrawer";
+import SummaryCard, { type Mode } from "./SummaryCard";
 
 function MetaBar({ r, attempt, of }: { r: JournalRecord; attempt: number; of: number }) {
   return (
@@ -71,29 +73,56 @@ export default function RecordView({
   attempt = 1,
   of = 1,
   showJson = true,
+  summarize = false,
+  horizonLabel = null,
+  mode = "entry",
 }: {
   record: JournalRecord;
   attempt?: number;
   of?: number;
   showJson?: boolean;
+  /** If true, start collapsed — show SummaryCard + "show full reasoning".
+   *  If false (default — used by journal drawer / history views), show
+   *  the full expanded view directly. */
+  summarize?: boolean;
+  /** Optional horizon context ("hold for 2 weeks (14d)" or "on existing position") */
+  horizonLabel?: string | null;
+  /** Trader intent — drives the HOLD label (STAND ASIDE vs KEEP HOLDING). */
+  mode?: Mode;
 }) {
+  const [expanded, setExpanded] = useState(!summarize);
+
   return (
     <div className="space-y-3">
-      <MetaBar r={record} attempt={attempt} of={of} />
-      <DecisionHero d={record.final_decision} />
-      <AnalystsRow signals={record.analyst_signals} />
-      <ForecastPanel f={record.multi_horizon_forecast} />
-      <DebateTheater debate={record.debate} transcript={record.debate_transcript ?? []} />
-      <div className="grid gap-3 lg:grid-cols-2">
-        <JudgeCard verdict={record.judge_verdict ?? null} />
-        <RiskPanel risk={record.risk_verdict} />
-      </div>
-      <Composite r={record} />
-      <ErrorsList errors={record.errors} />
-      {record.error && (
-        <div className="border-l-2 border-bear bg-bear/5 px-3 py-2 text-[11px] text-bear">{record.error}</div>
+      {summarize && (
+        <SummaryCard
+          record={record}
+          horizonLabel={horizonLabel}
+          expanded={expanded}
+          onToggle={() => setExpanded((e) => !e)}
+          mode={mode}
+        />
       )}
-      {showJson && <JsonDrawer data={record} label={`${record.ticker}_${record.date}`} />}
+
+      {expanded && (
+        <>
+          <MetaBar r={record} attempt={attempt} of={of} />
+          <DecisionHero d={record.final_decision} />
+          <AnalystsRow signals={record.analyst_signals} />
+          <ForecastPanel f={record.multi_horizon_forecast} />
+          <DebateTheater debate={record.debate} transcript={record.debate_transcript ?? []} />
+          <div className="grid gap-3 lg:grid-cols-2">
+            <JudgeCard verdict={record.judge_verdict ?? null} />
+            <RiskPanel risk={record.risk_verdict} />
+          </div>
+          <Composite r={record} />
+          <ErrorsList errors={record.errors} />
+          {record.error && (
+            <div className="border-l-2 border-bear bg-bear/5 px-3 py-2 text-[11px] text-bear">{record.error}</div>
+          )}
+          {showJson && <JsonDrawer data={record} label={`${record.ticker}_${record.date}`} />}
+        </>
+      )}
     </div>
   );
 }

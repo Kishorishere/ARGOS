@@ -29,6 +29,11 @@ class AnalyzeRequest(BaseModel):
     as_of: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     max_debate_rounds: int | None = Field(None, ge=1, le=10)
     persist: bool = True
+    # Trader intent. holding_mode="entry" (default) asks the committee
+    # for a BUY/HOLD call for the given horizon. "manage" asks SELL/HOLD
+    # on an existing position; horizon is ignored.
+    holding_mode: str | None = Field("entry", pattern="^(entry|manage)$")
+    horizon_days: int | None = Field(None, ge=1, le=3650)
 
 
 @router.post("/{ticker}")
@@ -45,6 +50,8 @@ def start_analyze(ticker: str, req: AnalyzeRequest | None = None) -> dict:
             "max_debate_rounds": req.max_debate_rounds,
             "persist": req.persist,
             "live": as_of == _today_iso(),
+            "holding_mode": req.holding_mode or "entry",
+            "horizon_days": req.horizon_days,
         })
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(e)) from e

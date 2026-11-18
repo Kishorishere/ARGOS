@@ -151,7 +151,7 @@ export default function Ticker() {
 
       {/* Band 3 — committee */}
       <div className="px-4 pb-6">
-        <CommitteeBand ticker={ticker} />
+        <CommitteeBand ticker={ticker} held={!!snapshot?.portfolio?.held} />
         {lastDecision && (
           <div className="mt-2 text-[11px] text-faint">
             <span className="label-micro mr-2">last journalled decision</span>

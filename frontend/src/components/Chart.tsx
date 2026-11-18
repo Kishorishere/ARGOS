@@ -21,15 +21,15 @@ import { fmt } from "../lib/pick";
 import JournalDrawer from "./JournalDrawer";
 
 const COLORS = {
-  up: "#22c55e",
-  down: "#ef4444",
-  ma20: "#60a5fa",
-  ma50: "#f59e0b",
-  ma200: "#a855f7",
-  rsi: "#e5e7eb",
-  grid: "#ffffff10",
-  text: "#9ca3af",
-  bg: "transparent",
+  up: "#059669",     // emerald-600 — reads on both backgrounds
+  down: "#dc2626",   // red-600
+  ma20: "#2563eb",   // blue-600
+  ma50: "#d97706",   // amber-600
+  ma200: "#7c3aed",  // violet-600
+  rsi: "#374151",    // gray-700 — dark enough for light bg
+  grid: "#00000010", // near-transparent black — soft on light bg
+  text: "#6b7280",   // gray-500
+  bg: "transparent", // inherits panel (now white)
 } as const;
 
 export default function Chart({ ticker }: { ticker: string }) {

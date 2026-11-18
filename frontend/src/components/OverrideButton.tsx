@@ -84,14 +84,14 @@ export default function OverrideButton({ ticker, asOf, record, runId, journalPat
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div
-            className="absolute inset-0 bg-void/70 backdrop-blur-[1px]"
+            className="absolute inset-0 bg-ink/30 backdrop-blur-[1px]"
             onClick={() => setOpen(false)}
             role="button"
             aria-label="close override dialog"
           />
           <div className="relative w-full max-w-md border border-hairline bg-panel p-4">
             <div className="label-micro mb-3 text-faint">override committee · {ticker} · {asOf}</div>
-            <div className="mb-3 border border-hairline bg-void/40 px-2 py-1.5 text-[11px] text-dim">
+            <div className="mb-3 border border-hairline bg-panel-2 px-2 py-1.5 text-[11px] text-dim">
               <div>
                 <span className="text-faint">committee:</span>{" "}
                 <span className="text-ink">{committeeAction ?? "—"}</span>
@@ -125,7 +125,7 @@ export default function OverrideButton({ ticker, asOf, record, runId, journalPat
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 rows={3}
-                className="w-full border border-hairline bg-void px-2 py-1.5 text-[12px] text-ink outline-none focus:border-data/60"
+                className="w-full border border-hairline bg-panel-2 px-2 py-1.5 text-[12px] text-ink outline-none focus:border-data/60"
                 placeholder="e.g. 'IV rank 85 but no event catalyst — I'd rather wait'"
               />
             </div>

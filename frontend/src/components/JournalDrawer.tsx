@@ -58,7 +58,7 @@ export default function JournalDrawer({ ticker, decision, record, focus = "all",
   return (
     <div className="fixed inset-0 z-40">
       <div
-        className="absolute inset-0 bg-void/70 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-ink/30 backdrop-blur-[1px]"
         onClick={onClose}
         role="button"
         aria-label="close drawer"
@@ -109,7 +109,7 @@ function FocusedAgent({
 
   return (
     <div className="space-y-3">
-      <div className="border border-hairline bg-void/40 px-3 py-2 text-[11px] text-dim">
+      <div className="border border-hairline bg-panel-2 px-3 py-2 text-[11px] text-dim">
         <span className="label-micro mr-2 text-faint">focus</span>
         {focus}
       </div>

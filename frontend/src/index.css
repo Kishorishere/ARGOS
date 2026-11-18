@@ -1,19 +1,28 @@
 @import "tailwindcss";
 
-@theme {
-  --color-void: #050507;
-  --color-panel: #0b0d10;
-  --color-panel-2: #10141a;
-  --color-hairline: #1c2026;
-  --color-hairline-2: #2a3038;
-  --color-ink: #c8d0da;
-  --color-dim: #6b7480;
-  --color-faint: #3d454f;
+/* Light theme — tokens map to a white-dominant palette with tuned accent
+   colors that stay legible on white (the neon dark-mode greens/reds read
+   as highlighter marks on light backgrounds; we drop them to proper
+   editorial shades). */
 
-  --color-bull: #00ff9d;
-  --color-bear: #ff3b5c;
-  --color-amber: #ffb020;
-  --color-data: #4cc9f0;
+@theme {
+  /* Surfaces, lightest → most emphasized */
+  --color-void: #f6f7f9;       /* page background */
+  --color-panel: #ffffff;      /* cards / panels */
+  --color-panel-2: #f3f4f8;    /* shaded inner areas, inputs */
+  --color-hairline: #e5e7eb;   /* subtle borders */
+  --color-hairline-2: #d1d5db; /* emphasis borders */
+
+  /* Text, strongest → faintest */
+  --color-ink: #111827;        /* primary text */
+  --color-dim: #4b5563;        /* secondary text */
+  --color-faint: #9ca3af;      /* hints, timestamps */
+
+  /* Accents (tuned for white) */
+  --color-bull: #059669;       /* emerald-600 */
+  --color-bear: #dc2626;       /* red-600 */
+  --color-amber: #d97706;      /* amber-600 */
+  --color-data: #2563eb;       /* blue-600 */
 
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -43,7 +52,7 @@
 @layer base {
   html {
     background: var(--color-void);
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
@@ -57,7 +66,8 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-bull) 30%, transparent);
+    background: color-mix(in srgb, var(--color-data) 25%, transparent);
+    color: var(--color-ink);
   }
 
   ::-webkit-scrollbar {
@@ -72,7 +82,7 @@
     border-radius: 0;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-faint);
+    background: var(--color-dim);
   }
 
   input,
@@ -81,6 +91,7 @@
   textarea {
     font-family: inherit;
     font-size: inherit;
+    color: var(--color-ink);
   }
 
   *:focus-visible {

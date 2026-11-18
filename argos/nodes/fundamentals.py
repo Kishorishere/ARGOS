@@ -82,14 +82,38 @@ def fundamentals_node(state: FuseState) -> dict:
         structured_llm = llm.with_structured_output(AnalystSignal)
         system_prompt = _format_prompt(state)
 
-        # The user message gives the LLM specific search targets
+        # The user message gives the LLM specific search targets.
+        # HARD rule: if we did not pre-load structured fundamentals AND the
+        # live web-search grounding fails to return cited, dated results
+        # within 90 days of as_of_date, the agent MUST abstain (signal
+        # neutral, confidence 0). We've shipped answers before where the
+        # LLM filled the silence with Q2 figures pulled from its training
+        # memory in November; this guard makes that a reportable failure
+        # instead of a silent one.
+        no_cache_warning = ""
+        if not fundamentals_block:
+            no_cache_warning = (
+                "\n\n## NO VERIFIED FUNDAMENTALS CACHED FOR THIS TICKER\n"
+                "You have NO pre-loaded financial data. If your live web\n"
+                "search does NOT return specific numbers with a source URL\n"
+                f"and a date within 90 days of {as_of_date}, you MUST return:\n"
+                "  signal = neutral\n"
+                "  confidence = 0.0\n"
+                f"  reasoning = 'No fresh fundamentals data available for {ticker} as of {as_of_date}. "
+                "Refusing to reason from training-memory figures.'\n"
+                "DO NOT cite revenue, EPS, guidance, margin, or growth\n"
+                "percentages that you cannot anchor to a cited source URL\n"
+                "and a specific date. Fabricating numbers (e.g. 'Q2 revenue\n"
+                "was X') from training data is a disqualifying error.\n"
+            )
+
         user_message = (
             f"Search for {ticker}'s most recent quarterly earnings, "
             f"key financial ratios (P/E, revenue growth, debt-to-equity), "
             f"analyst ratings, and forward guidance.\n"
             f"Evaluate fundamentals as of {as_of_date} and produce a "
             f"bullish/bearish/neutral signal with your confidence level."
-            f"{fundamentals_block}"
+            f"{fundamentals_block}{no_cache_warning}"
         )
 
         result: AnalystSignal = structured_llm.invoke([

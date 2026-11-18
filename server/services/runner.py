@@ -135,6 +135,13 @@ def _run(params: dict, run_id: str) -> None:
         rounds = params.get("max_debate_rounds")
         if isinstance(rounds, int) and rounds > 0:
             state["max_debate_rounds"] = rounds
+        # Trader intent flows into state so portfolio_manager can constrain
+        # the valid action set and pick the right forecast horizon.
+        mode = str(params.get("holding_mode") or "entry").lower()
+        state["holding_mode"] = mode if mode in ("entry", "manage") else "entry"
+        hz = params.get("horizon_days")
+        if isinstance(hz, int) and hz > 0:
+            state["horizon_days"] = hz
         graph = _get_graph()
 
         final_state: dict[str, Any] = dict(state)

@@ -173,8 +173,49 @@ def portfolio_manager_node(state: FuseState) -> dict:
                 f"trust 1w (more predictable) unless you can name a specific 1d catalyst.\n\n"
             )
 
+        # ── Trader-intent framing: entry vs manage mode ──────────────────
+        # The caller tells us whether this is an entry decision (flat,
+        # considering a BUY for a specific horizon) or a position-management
+        # decision (we already hold, considering SELL vs HOLD). We constrain
+        # the valid action set accordingly so the LLM can't propose BUY
+        # on a position we already own, or SELL on something we don't hold.
+        holding_mode = str(state.get("holding_mode") or "entry").lower()
+        horizon_days = state.get("horizon_days")
+        if holding_mode == "manage":
+            intent_block = (
+                "## Trader intent — POSITION MANAGEMENT\n"
+                f"We ALREADY HOLD {state['ticker']}. Today's question is:\n"
+                "  do we continue to HOLD, or do we SELL now?\n"
+                "Valid final actions: 'hold' or 'sell'. DO NOT output 'buy'.\n"
+                "Frame your reasoning around: has the thesis that put us in\n"
+                "this position broken? Is the exit plan still valid? Has the\n"
+                "risk/reward from here changed?\n"
+                "Since we are already in, horizon is not an input — the\n"
+                "original exit plan governs when we leave.\n"
+            )
+        else:  # "entry"
+            hz_phrase = (
+                f"We plan to hold for {horizon_days} trading day(s) if we enter."
+                if isinstance(horizon_days, int) and horizon_days > 0
+                else "Horizon unspecified — assume a 1-week (5 trading day) default."
+            )
+            intent_block = (
+                "## Trader intent — ENTRY DECISION\n"
+                f"We are FLAT on {state['ticker']}. Today's question is:\n"
+                f"  do we BUY (and hold for the intended horizon), or do\n"
+                "  we HOLD (stand aside)?\n"
+                "Valid final actions: 'buy' or 'hold'. DO NOT output 'sell'\n"
+                "(we have nothing to sell).\n"
+                f"{hz_phrase}\n"
+                "Pick the horizon in the multi-horizon forecast that most\n"
+                "closely matches the intended hold and weight it heaviest.\n"
+                "Call out explicitly in your reasoning: 'For a {hz}-day hold,\n"
+                "the expected move is X% and the risk/reward is Y.'\n"
+            )
+
         user_message = (
             f"Final decision for {state['ticker']} as of {state['as_of_date']}.\n\n"
+            f"{intent_block}\n"
             f"## Full Reasoning Trail\n{full_trail}\n\n"
             f"## Debate Transcript\n{debate_summary}\n\n"
             f"{mhf_block}"

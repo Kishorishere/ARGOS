@@ -48,6 +48,7 @@ from server.routers import (  # noqa: E402
     snapshot,
     system,
     triggers,
+    watchlist,
 )
 
 app = FastAPI(title="Argos Terminal", version="0.1.0")
@@ -81,6 +82,7 @@ app.include_router(decisions.router)  # GET /api/decisions/{ticker}
 app.include_router(analyze.router)    # POST /api/analyze/{ticker}
 # ── Phase B event-driven firing ─────────────────────────────────────────────
 app.include_router(triggers.router)   # GET /api/triggers, /api/triggers/{ticker}
+app.include_router(watchlist.router)  # GET/POST/DELETE /api/watchlist
 # ── Phase E trust features ──────────────────────────────────────────────────
 app.include_router(overrides.router)     # POST /api/overrides, GET /api/overrides
 app.include_router(calibration.router)   # GET /api/calibration
