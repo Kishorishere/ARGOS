@@ -95,7 +95,7 @@ export default function App() {
         </span>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/t/:ticker" element={<Ticker />} />

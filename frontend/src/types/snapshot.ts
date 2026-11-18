@@ -33,6 +33,18 @@ export interface FundamentalsBlock {
   n_quarters_available?: number;
   source_path?: string;
   error?: string;
+  // NASDAQ (SEC EDGAR XBRL, point-in-time)
+  source?: string;
+  filed?: string;
+  eps_q?: number;
+  revenue_ttm?: number;
+  revenue_yoy?: number;
+  net_income_yoy?: number;
+  gross_margin?: number;
+  operating_margin?: number;
+  fcf_ttm?: number;
+  debt_to_equity?: number;
+  cash?: number;
 }
 
 export interface Position {
@@ -139,6 +151,8 @@ export interface Trigger {
   magnitude: number;
   detail: string;
   source: TriggerSource;
+  /** Impact level; "high" for e.g. earnings within 2 days. Optional for older backends. */
+  severity?: "low" | "medium" | "high";
 }
 
 export interface TriggersForTicker {
@@ -208,6 +222,84 @@ export interface CostTodayResponse {
   calls: number;
   usd_estimate: number;
   usd_per_1k_tokens: number;
+  budget_tokens?: number;
+  remaining_tokens?: number;
+}
+
+export interface AnalyzeEstimate {
+  estimate_tokens: number;
+  remaining_tokens: number;
+  budget_tokens: number;
+}
+
+/* ── Historical analog setups (GET /api/analog/{ticker}) ─────────────────
+   Returns are decimals (0.031 = +3.1%); null when the forward window has
+   not elapsed yet. */
+export interface AnalogHorizonStats {
+  n: number;
+  median: number | null;
+  mean: number | null;
+  p_up: number | null;
+  worst: number | null;
+  best: number | null;
+}
+
+export interface AnalogMatch {
+  date: string;
+  distance: number;
+  fwd_1: number | null;
+  fwd_5: number | null;
+  fwd_20: number | null;
+}
+
+export interface AnalogResponse {
+  ticker: string;
+  as_of: string;
+  k: number;
+  n_history: number;
+  features: Record<string, number>;
+  horizons: Record<string, AnalogHorizonStats>;
+  base_rate: Record<string, number | null>;
+  matches: AnalogMatch[];
+  caveat?: string;
+  validation?: {
+    source: string;
+    window: string;
+    n: number;
+    rank_ic: number;
+    rank_ic_ci95: [number | null, number | null];
+    hit_rate_strong: number | null;
+    always_up_rate: number | null;
+    informative: boolean;
+    verdict: string;
+  } | null;
+}
+
+/* ── Forward ledger (GET /api/ledger/summary, POST /api/ledger/score) ─── */
+export interface LedgerHorizon {
+  n: number;
+  hit_rate: number | null;
+  base_rate: number | null;
+  mean_ret: number | null;
+}
+
+export interface LedgerRow {
+  ticker: string;
+  date: string;
+  action: string | null;
+  confidence: number | null;
+  gated: boolean | null;
+  fwd_1: number | null;
+  fwd_5: number | null;
+  fwd_20: number | null;
+  correct_5: boolean | null;
+}
+
+export interface LedgerSummary {
+  n_total: number;
+  n_scored: number;
+  by_horizon: Record<string, LedgerHorizon>;
+  rows: LedgerRow[];
 }
 
 export interface AbstentionRow {

@@ -7,7 +7,8 @@ import ForecastPanel from "./ForecastPanel";
 import { DebateTheater, JudgeCard } from "./DebateAndJudge";
 import { DecisionHero, ErrorsList, RiskPanel } from "./RiskAndDecision";
 import JsonDrawer from "./JsonDrawer";
-import SummaryCard, { type Mode } from "./SummaryCard";
+import SummaryCard, { KronosChip, type Mode } from "./SummaryCard";
+import { isPregateSkip, kronosOffline, pregateReasons } from "../../lib/recordFlags";
 
 function MetaBar({ r, attempt, of }: { r: JournalRecord; attempt: number; of: number }) {
   return (
@@ -28,6 +29,8 @@ function MetaBar({ r, attempt, of }: { r: JournalRecord; attempt: number; of: nu
         bars <span className="text-ink tabular-nums">{r.ohlcv_summary?.rows ?? "—"}</span>
       </span>
       <span className="ml-auto flex gap-1.5">
+        {kronosOffline(r) && <KronosChip detail={kronosOffline(r) ?? ""} />}
+        {isPregateSkip(r) && <Chip tone="neutral">pre-gate skip · 0 tok</Chip>}
         {(r.errors ?? []).length > 0 && <Chip tone="bear">{r.errors.length} errors</Chip>}
         {r.indicator_signals_fired?.length > 0 && (
           <Chip tone="data">{r.indicator_signals_fired.length} signals</Chip>
@@ -107,6 +110,18 @@ export default function RecordView({
       {expanded && (
         <>
           <MetaBar r={record} attempt={attempt} of={of} />
+          {isPregateSkip(record) && (
+            <div className="border-l-2 border-hairline-2 bg-panel-2 px-3 py-2 text-[12px] text-ink">
+              Pre-gate: no notable setup — committee not convened (0 tokens).
+              {pregateReasons(record).length > 0 && (
+                <ul className="mt-1 list-disc pl-5 text-[11.5px] text-dim">
+                  {pregateReasons(record).map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <DecisionHero d={record.final_decision} />
           <AnalystsRow signals={record.analyst_signals} />
           <ForecastPanel f={record.multi_horizon_forecast} />

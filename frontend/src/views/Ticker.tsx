@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
-import type { Snapshot, DecisionRow } from "../types/snapshot";
+import type { Snapshot, DecisionRow, Trigger } from "../types/snapshot";
 import type { JournalRecord } from "../types/record";
 import { Chip, Empty } from "../components/ui";
 import { fmt, pct } from "../lib/pick";
@@ -14,6 +14,7 @@ import SentimentPanel from "../components/panels/SentimentPanel";
 import RiskPanel from "../components/panels/RiskPanel";
 import OwnershipPanel from "../components/panels/OwnershipPanel";
 import JournalDrawer from "../components/JournalDrawer";
+import AnalogCard from "../components/AnalogCard";
 
 type PanelFocus = "fundamentals" | "sentiment" | "technicals" | "risk";
 
@@ -26,6 +27,24 @@ export default function Ticker() {
   const [lastDecision, setLastDecision] = useState<DecisionRow | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [inspectFocus, setInspectFocus] = useState<PanelFocus | null>(null);
+  const [triggers, setTriggers] = useState<Trigger[] | null>(null);
+  const [triggersErr, setTriggersErr] = useState<string | null>(null);
+
+  // Triggers are fetched once here and shared by the earnings banner and
+  // the events band.
+  useEffect(() => {
+    if (!ticker) return;
+    let alive = true;
+    setTriggers(null);
+    setTriggersErr(null);
+    api
+      .triggersFor(ticker)
+      .then((r) => alive && setTriggers(r.triggers ?? []))
+      .catch((e: Error) => alive && setTriggersErr(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [ticker]);
 
   useEffect(() => {
     if (!ticker) return;
@@ -75,9 +94,12 @@ export default function Ticker() {
   const price = snapshot?.price;
   const change = price?.change_pct ?? null;
   const tone = change == null ? "neutral" : change > 0 ? "bull" : change < 0 ? "bear" : "neutral";
+  const earnings = (triggers ?? []).find(
+    (t) => t.kind === "earnings_within_window" && t.severity === "high",
+  );
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
+    <div className="flex flex-col">
       {/* Top strip */}
       <div className="flex items-center gap-4 border-b border-hairline bg-panel px-4 py-2">
         <Link to="/" className="text-[11px] tracking-widest uppercase text-faint hover:text-ink">
@@ -97,14 +119,23 @@ export default function Ticker() {
         {err && <span className="text-[10px] text-bear">{err}</span>}
       </div>
 
+      {/* Earnings banner — gap risk is the one event a hands-off trader
+          must not miss. */}
+      {earnings && <EarningsBanner detail={earnings.detail} />}
+
       {/* Band 1 — chart */}
       <div className="p-4">
         <Chart ticker={ticker} />
       </div>
 
+      {/* Band 1.25 — historical analogs (no LLM). */}
+      <div className="px-4 pb-3">
+        <AnalogCard ticker={ticker} />
+      </div>
+
       {/* Band 1.5 — events. Silent when nothing's firing. */}
       <div className="px-4 pb-3">
-        <EventsBand ticker={ticker} />
+        <EventsBand ticker={ticker} triggers={triggers} err={triggersErr} />
       </div>
 
       {/* Band 2 — five two-layer panels. Each panel pairs raw numbers with
@@ -151,7 +182,7 @@ export default function Ticker() {
 
       {/* Band 3 — committee */}
       <div className="px-4 pb-6">
-        <CommitteeBand ticker={ticker} held={!!snapshot?.portfolio?.held} />
+        <CommitteeBand ticker={ticker} held={snapshot ? !!snapshot.portfolio?.held : null} />
         {lastDecision && (
           <div className="mt-2 text-[11px] text-faint">
             <span className="label-micro mr-2">last journalled decision</span>
@@ -162,6 +193,29 @@ export default function Ticker() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/* "Earnings in 0d (2026-11-18)" → "Earnings today (2026-11-18) — expect gap risk". */
+function EarningsBanner({ detail }: { detail: string }) {
+  const m = /in\s+(\d+)\s*d/i.exec(detail);
+  const date = /\((\d{4}-\d{2}-\d{2})\)/.exec(detail)?.[1];
+  const days = m ? parseInt(m[1], 10) : null;
+  const when = days == null ? "soon" : days === 0 ? "today" : days === 1 ? "in 1 day" : `in ${days} days`;
+  return (
+    <div
+      role="alert"
+      className="mx-4 mt-3 flex items-center gap-3 border border-bear/50 bg-bear/10 px-4 py-2 text-[13px] text-bear"
+    >
+      <span className="label-micro text-bear">earnings</span>
+      <span className="font-medium">
+        Earnings {when}
+        {date ? ` (${date})` : ""} — expect gap risk.
+      </span>
+      <span className="ml-auto text-[11px] text-dim">
+        Overnight moves can blow through stops; size down or wait for the print.
+      </span>
     </div>
   );
 }

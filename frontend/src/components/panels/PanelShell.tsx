@@ -47,7 +47,7 @@ export function PanelShell({
           )}
         </div>
       }
-      className="flex min-h-[260px] flex-col"
+      className="flex min-h-[300px] flex-col"
     >
       <div className="flex-1 border-b border-hairline px-3 py-2">
         <div className="label-micro mb-1.5 text-faint">Raw numbers</div>

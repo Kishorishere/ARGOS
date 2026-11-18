@@ -19,13 +19,21 @@ export default function TechnicalsPanel({ snapshot, latestJournal, onInspect }: 
   const price = snapshot?.price;
 
   const rsi = num(pick(snap, "momentum.rsi_14"));
-  const macdHist = num(pick(snap, "momentum.macd_hist"));
-  const bbPctB = num(pick(snap, "volatility.bollinger_pct_b"));
+  const macdHist = num(pick(snap, "trend.macd_hist"));
+  // %B = (close - lower) / (upper - lower). Prefer the server field; derive
+  // from the bands when talking to an older backend.
+  const bbU = num(pick(snap, "volatility.bb_upper"));
+  const bbL = num(pick(snap, "volatility.bb_lower"));
+  const lastClose = num(pick(snap, "last_close"));
+  const bbPctB =
+    num(pick(snap, "volatility.bb_pct_b")) ??
+    (bbU != null && bbL != null && lastClose != null && bbU !== bbL ? (lastClose - bbL) / (bbU - bbL) : null);
   const atr = num(pick(snap, "volatility.atr_14"));
-  const vol20 = num(pick(snap, "volatility.vol_20d_ann_pct"));
-  const ma20 = num(pick(snap, "trend.ma_20"));
-  const ma50 = num(pick(snap, "trend.ma_50"));
-  const ma200 = num(pick(snap, "trend.ma_200"));
+  const vol20 = num(pick(snap, "volatility.realized_vol_20d_ann"));
+  // SMA20 == Bollinger middle band; fall back to it if sma_20 is absent.
+  const ma20 = num(pick(snap, "trend.sma_20")) ?? num(pick(snap, "volatility.bb_middle"));
+  const ma50 = num(pick(snap, "trend.sma_50"));
+  const ma200 = num(pick(snap, "trend.sma_200"));
   const trendRegime = pick<string>(snap, "trend.regime");
   const volRegime = pick<string>(snap, "volatility.vol_regime");
   const netBias = num(pick(snap, "net_bias_score"));
@@ -53,7 +61,7 @@ export default function TechnicalsPanel({ snapshot, latestJournal, onInspect }: 
       </>
     ) : (
       <div className="text-[11px] text-faint italic">
-        {snap?.error ?? "Indicator snapshot unavailable."}
+        {snapshot == null ? "loading indicators…" : (snap?.error ?? "Indicator snapshot unavailable.")}
       </div>
     );
 

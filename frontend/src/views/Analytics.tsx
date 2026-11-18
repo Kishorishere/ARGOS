@@ -18,6 +18,7 @@ import type {
 } from "../types/snapshot";
 import { Chip, Empty, Panel } from "../components/ui";
 import { fmt, pct } from "../lib/pick";
+import ForwardLedger from "../components/ForwardLedger";
 
 export default function Analytics() {
   const [curve, setCurve] = useState<CalibrationResponse | null>(null);
@@ -46,6 +47,9 @@ export default function Analytics() {
   return (
     <div className="space-y-4 p-4">
       {err && <div className="text-[11px] text-bear">{err}</div>}
+
+      {/* Forward ledger first: the only out-of-sample evidence. */}
+      <ForwardLedger />
 
       {/* Reliability */}
       <Panel

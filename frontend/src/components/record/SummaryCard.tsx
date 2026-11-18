@@ -16,6 +16,7 @@
 import type { FinalDecision, JournalRecord, KeyFactorSummary, RiskVerdict } from "../../types/record";
 import { num, pct } from "../../lib/format";
 import { Chip } from "../ui";
+import { isPregateSkip, kronosOffline, pregateReasons, totalTokens } from "../../lib/recordFlags";
 
 export type Mode = "entry" | "manage";
 
@@ -110,6 +111,33 @@ export default function SummaryCard({
   const bullets = pickTopBullets(record.analyst_signals);
   const rationale = (d?.rationale ?? "").toString().trim();
   const dissent = (d?.dissent_notes ?? "").toString().trim();
+  const kronos = kronosOffline(record);
+  const tokens = totalTokens(record);
+
+  if (isPregateSkip(record)) {
+    const reasons = pregateReasons(record);
+    return (
+      <div className="space-y-2 border border-hairline bg-panel p-3">
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="label-micro text-faint">verdict</span>
+          <Chip tone={verdictTone("hold", mode)}>{verdictLabel("hold", mode)}</Chip>
+          <Chip tone="neutral">pre-gate</Chip>
+          {kronos && <KronosChip detail={kronos} />}
+          <span className="ml-auto text-dim">0 tokens</span>
+        </div>
+        <div className="border-l-2 border-hairline-2 bg-panel-2 px-3 py-2 text-[12.5px] text-ink">
+          Pre-gate: no notable setup — committee not convened (0 tokens).
+        </div>
+        {reasons.length > 0 && (
+          <ul className="list-disc space-y-0.5 pl-5 text-[12px] text-dim">
+            {reasons.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 border border-hairline bg-panel p-3">
@@ -119,6 +147,8 @@ export default function SummaryCard({
         <Chip tone={verdictTone(action, mode)}>{verdictLabel(action, mode)}</Chip>
         {conf != null && <span className="text-dim">{conf}% confidence</span>}
         {horizonLabel && <span className="text-dim">· {horizonLabel}</span>}
+        {kronos && <KronosChip detail={kronos} />}
+        {tokens != null && <span className="text-[11px] text-faint">· {tokens.toLocaleString()} tok</span>}
         {d?.position_size != null && (
           <span className="ml-auto text-dim">
             position size <span className="tabular-nums text-ink">{pct(d.position_size, 2)}</span>
@@ -183,5 +213,13 @@ export default function SummaryCard({
         </button>
       </div>
     </div>
+  );
+}
+
+export function KronosChip({ detail }: { detail: string }) {
+  return (
+    <span title={detail}>
+      <Chip tone="amber">Kronos offline</Chip>
+    </span>
   );
 }

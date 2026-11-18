@@ -9,41 +9,37 @@
    The Edge Gate does NOT yet read these triggers (that A/B lives in
    Phase D). This band is observational — a lens, not a controller. */
 
-import { useEffect, useState } from "react";
-import { api } from "../lib/api";
 import type { Trigger } from "../types/snapshot";
 import { Chip, Empty, Panel } from "./ui";
 
-export default function EventsBand({ ticker }: { ticker: string }) {
-  const [triggers, setTriggers] = useState<Trigger[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    setTriggers(null);
-    setErr(null);
-    api
-      .triggersFor(ticker)
-      .then((r) => alive && setTriggers(r.triggers))
-      .catch((e: Error) => alive && setErr(e.message));
-    return () => {
-      alive = false;
-    };
-  }, [ticker]);
-
+/* Controlled: the Ticker page fetches triggers once and shares them with
+   the earnings banner above the chart. `triggers === null` = loading. */
+export default function EventsBand({
+  ticker,
+  triggers,
+  err,
+}: {
+  ticker: string;
+  triggers: Trigger[] | null;
+  err: string | null;
+}) {
   return (
     <Panel
       title={`${ticker} · events`}
       right={
         <div className="flex items-center gap-2">
           <Chip tone="data">Phase B · observational</Chip>
-          {triggers && <Chip tone={triggers.length ? "amber" : "neutral"}>{triggers.length} fired</Chip>}
+          <span className="inline-block min-w-[64px] text-right">
+            <Chip tone={triggers && triggers.length ? "amber" : "neutral"}>
+              {triggers ? `${triggers.length} fired` : "…"}
+            </Chip>
+          </span>
         </div>
       }
     >
-      <div className="px-3 py-3">
+      <div className="min-h-[76px] px-3 py-3">
         {err && <div className="text-[11px] text-bear">{err}</div>}
-        {!triggers && !err && <Empty>scanning triggers…</Empty>}
+        {!triggers && !err && <div className="h-[44px] animate-pulse bg-panel-2/60" aria-label="scanning triggers" />}
         {triggers && triggers.length === 0 && (
           <Empty>no triggers fired for this ticker today — the loop would stay silent.</Empty>
         )}
@@ -55,6 +51,7 @@ export default function EventsBand({ ticker }: { ticker: string }) {
                 className="flex items-center gap-2 border border-hairline bg-panel-2/60 px-2 py-1.5 text-[12px]"
               >
                 <TriggerDirectionChip t={t} />
+                {t.severity && <SeverityChip severity={t.severity} />}
                 <span className="text-dim uppercase tracking-widest text-[10px]">{t.source}</span>
                 <span className="text-ink">{t.kind}</span>
                 <span className="text-faint">·</span>
@@ -72,4 +69,9 @@ function TriggerDirectionChip({ t }: { t: Trigger }) {
   const tone: "bull" | "bear" | "amber" | "neutral" =
     t.direction === "bullish" ? "bull" : t.direction === "bearish" ? "bear" : "amber";
   return <Chip tone={tone}>{t.direction}</Chip>;
+}
+
+function SeverityChip({ severity }: { severity: "low" | "medium" | "high" }) {
+  const tone: "bear" | "amber" | "neutral" = severity === "high" ? "bear" : severity === "medium" ? "amber" : "neutral";
+  return <Chip tone={tone}>{severity} impact</Chip>;
 }

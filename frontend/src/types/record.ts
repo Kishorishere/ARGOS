@@ -222,7 +222,26 @@ export interface JournalRecord {
   judge_verdict?: JudgeVerdict | null;
   risk_verdict: RiskVerdict | null;
   final_decision: FinalDecision | null;
+  gate_verdict?: GateVerdict | null;
+  token_usage?: TokenUsage | null;
   analyst_prompts?: Record<string, { system: string; user: string; anonymization?: string }>;
   errors: string[];
   error?: string;
+}
+
+/* Edge gate verdict. `source: "pregate"` = deterministic rule-based gate
+   that runs before any LLM call; proceed=false means the committee was
+   never convened (zero tokens). */
+export interface GateVerdict {
+  proceed: boolean;
+  source?: "pregate" | "llm" | string;
+  confidence?: number;
+  triggers?: string[];
+  reasons?: string[];
+  reasoning?: string;
+}
+
+export interface TokenUsage {
+  per_agent?: Record<string, { input_tokens: number; output_tokens: number; total_tokens: number; calls: number }>;
+  totals?: { input_tokens: number; output_tokens: number; total_tokens: number; calls: number };
 }

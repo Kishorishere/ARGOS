@@ -23,12 +23,28 @@ export default function CostChip() {
     };
   }, []);
 
-  if (!cost) return <Chip tone="neutral">cost today: …</Chip>;
+  const fmtK = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+  // Fixed min-width so the header doesn't shift when the numbers change.
+  if (!cost) {
+    return (
+      <span className="inline-block min-w-[220px] text-right">
+        <Chip tone="neutral">cost today: …</Chip>
+      </span>
+    );
+  }
+  const budget = cost.budget_tokens;
+  const used = cost.total_tokens;
+  const frac = budget ? used / budget : null;
   const tone: "bull" | "amber" | "bear" | "neutral" =
-    cost.usd_estimate < 0.5 ? "neutral" : cost.usd_estimate < 2 ? "amber" : "bear";
+    frac != null
+      ? frac < 0.6 ? "neutral" : frac < 0.9 ? "amber" : "bear"
+      : cost.usd_estimate < 0.5 ? "neutral" : cost.usd_estimate < 2 ? "amber" : "bear";
   return (
-    <Chip tone={tone}>
-      today ${cost.usd_estimate.toFixed(2)} · {cost.total_tokens.toLocaleString()} tok · {cost.n_records} runs
-    </Chip>
+    <span className="inline-block min-w-[220px] text-right tabular-nums">
+      <Chip tone={tone}>
+        today {budget ? `${fmtK(used)}/${fmtK(budget)} tok` : `${used.toLocaleString()} tok`} · $
+        {cost.usd_estimate.toFixed(2)} · {cost.n_records} runs
+      </Chip>
+    </span>
   );
 }

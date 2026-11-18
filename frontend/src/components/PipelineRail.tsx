@@ -56,7 +56,7 @@ export default function PipelineRail({ nodes, done }: RailProps) {
       <div
         key={n.id}
         style={{ gridColumn: `${col} / span ${colSpan}`, gridRow: row }}
-        className={`relative border px-2 py-1.5 text-center transition-all duration-300 ${tone} ${
+        className={`relative border px-2 py-1.5 text-center transition-colors duration-300 ${tone} ${
           fired ? "bg-panel-2" : "bg-panel"
         } ${active ? "animate-pulse-node" : ""}`}
         title={`${n.id}${count > 1 ? ` ×${count}` : ""}`}

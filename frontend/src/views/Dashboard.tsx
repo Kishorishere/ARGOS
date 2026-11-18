@@ -58,66 +58,66 @@ export default function Dashboard() {
     });
   }, [tickers]);
 
-  // Load snapshot + last decision per ticker (skip ones already inflight
-  // or already loaded).
+  // Mounted flag — used instead of a per-effect `alive` so that a fetch
+  // started by one run of the effect still lands after the ticker list
+  // changes (previously the cleanup dropped the result while the inflight
+  // key blocked a refetch, leaving rows stuck on "—").
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // Load snapshot + last decision per ticker, then write the row ONCE so
+  // cells don't pop in one at a time.
   useEffect(() => {
     if (tickers == null) return;
-    let alive = true;
     tickers.forEach((ticker) => {
-      if (inflight.current.has(`snap:${ticker}`)) return;
-      const haveSnap = rows.find((r) => r.ticker === ticker)?.snapshot;
-      if (haveSnap) return;
-      inflight.current.add(`snap:${ticker}`);
-      api
-        .snapshot(ticker)
-        .then((s) => {
-          if (!alive) return;
-          setRows((r) => r.map((row) => (row.ticker === ticker ? { ...row, snapshot: s } : row)));
+      const key = `row:${ticker}`;
+      if (inflight.current.has(key)) return;
+      const existing = rows.find((r) => r.ticker === ticker);
+      if (existing?.snapshot) return;
+      inflight.current.add(key);
+      Promise.allSettled([api.snapshot(ticker), api.decisions(ticker)])
+        .then(([snap, dec]) => {
+          if (!mounted.current) return;
+          const patch: Partial<Row> = {};
+          if (snap.status === "fulfilled") patch.snapshot = snap.value;
+          else patch.error = (snap.reason as Error)?.message ?? "snapshot failed";
+          if (dec.status === "fulfilled") {
+            const ds = dec.value.decisions;
+            patch.lastDecision = ds.length ? ds[ds.length - 1] : null;
+          }
+          // Rows for tickers removed meanwhile simply don't match.
+          setRows((r) => r.map((row) => (row.ticker === ticker ? { ...row, ...patch } : row)));
         })
-        .catch((e: Error) => {
-          if (!alive) return;
-          setRows((r) =>
-            r.map((row) => (row.ticker === ticker ? { ...row, error: e.message } : row)),
-          );
-        })
-        .finally(() => inflight.current.delete(`snap:${ticker}`));
-
-      if (inflight.current.has(`dec:${ticker}`)) return;
-      inflight.current.add(`dec:${ticker}`);
-      api
-        .decisions(ticker)
-        .then((d) => {
-          if (!alive) return;
-          const last = d.decisions.length ? d.decisions[d.decisions.length - 1] : null;
-          setRows((r) => r.map((row) => (row.ticker === ticker ? { ...row, lastDecision: last } : row)));
-        })
-        .catch(() => {})
-        .finally(() => inflight.current.delete(`dec:${ticker}`));
+        .finally(() => inflight.current.delete(key));
     });
-    return () => {
-      alive = false;
-    };
     // tickers is the trigger; row content is stale-OK inside the effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tickers]);
 
-  // Trigger scan: on mount and every 5 min while open.
+  // Trigger scan: on mount and every 5 min while open. All tickers are
+  // merged in a single state update.
   const scanTriggers = useCallback(async (force = false) => {
     setTriggerBusy(true);
     try {
       const r = force ? await api.triggersAllForce() : await api.triggersAll();
+      if (!mounted.current) return;
       const byTicker = new Map(r.tickers.map((t) => [t.ticker, t]));
       setRows((prev) =>
         prev.map((row) => {
           const t = byTicker.get(row.ticker);
-          return t ? { ...row, triggers: t.triggers } : row;
+          return t ? { ...row, triggers: t.triggers ?? [] } : row;
         }),
       );
       setTriggerStamp(Date.now());
     } catch {
       /* non-fatal — leave previous triggers */
     } finally {
-      setTriggerBusy(false);
+      if (mounted.current) setTriggerBusy(false);
     }
   }, []);
 
@@ -128,11 +128,17 @@ export default function Dashboard() {
     return () => window.clearInterval(id);
   }, [tickers, scanTriggers]);
 
+  // Tick every 30s so "refreshed Xm ago" actually advances.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
   const stampLabel = useMemo(() => {
     if (!triggerStamp) return "never";
-    const mins = Math.max(0, Math.round((Date.now() - triggerStamp) / 60000));
+    const mins = Math.max(0, Math.floor((now - triggerStamp) / 60000));
     return mins === 0 ? "just now" : `${mins}m ago`;
-  }, [triggerStamp]);
+  }, [triggerStamp, now]);
 
   // Add ticker.
   const onAdd = useCallback(async () => {
@@ -170,14 +176,14 @@ export default function Dashboard() {
         title="Watchlist"
         right={
           <div className="flex items-center gap-3">
-            <span className="text-[11px] text-faint">
+            <span className="inline-block min-w-[170px] text-right text-[11px] text-faint">
               triggers refreshed {stampLabel}
             </span>
             <button
               type="button"
               onClick={() => scanTriggers(true)}
               disabled={triggerBusy}
-              className="border border-hairline bg-panel-2 px-2 py-0.5 text-[10px] tracking-widest uppercase text-dim hover:border-data/60 hover:text-ink disabled:opacity-50"
+              className="min-w-[84px] border border-hairline bg-panel-2 px-2 py-0.5 text-center text-[10px] tracking-widest uppercase text-dim hover:border-data/60 hover:text-ink disabled:opacity-50"
               title="bypass the 15-min cache and re-fetch"
             >
               {triggerBusy ? "scanning…" : "refresh"}
@@ -251,7 +257,7 @@ function WatchlistRow({ row, onRemove }: { row: Row; onRemove: () => void }) {
   const s = row.snapshot;
   const price = s?.price;
   const rsi = num(pick(s?.indicators, "momentum.rsi_14"));
-  const vol20 = num(pick(s?.indicators, "volatility.vol_20d_ann_pct"));
+  const vol20 = num(pick(s?.indicators, "volatility.realized_vol_20d_ann"));
   const changePct = price?.change_pct ?? null;
   const changeTone =
     changePct == null ? "neutral" : changePct > 0 ? "bull" : changePct < 0 ? "bear" : "neutral";
@@ -279,7 +285,7 @@ function WatchlistRow({ row, onRemove }: { row: Row; onRemove: () => void }) {
       <Link to={`/t/${row.ticker}`} className="font-medium text-data hover:text-ink">
         {row.ticker}
       </Link>
-      <span className="text-right text-ink tabular-nums">{fmt(price?.last)}</span>
+      <span className="text-right text-ink tabular-nums">{s ? fmt(price?.last) : <span className="text-faint">…</span>}</span>
       <span className="text-right tabular-nums">
         <Chip tone={changeTone}>{changePct != null ? pct(changePct) : "—"}</Chip>
       </span>
