@@ -24,6 +24,20 @@ import type {
   TriggersForTicker,
   TriggersIndex,
 } from "../types/snapshot";
+import type {
+  ImportCommitResponse,
+  ImportCommitRow,
+  ImportPreview,
+  Kind,
+  Position,
+  PositionCloseBody,
+  PositionIn,
+  PositionPatch,
+  PositionsResponse,
+  Settings,
+  SettingsResponse,
+} from "../types/positions";
+import type { TradePlan } from "../types/plan";
 
 /** Error carrying the HTTP status and the raw `detail` payload (which may be
     an object, e.g. the analyze budget refusal). `message` is always a
@@ -65,7 +79,70 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+async function send<T>(method: "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw await readError(res);
+  return res.json() as Promise<T>;
+}
+
+const put = <T,>(path: string, body: unknown) => send<T>("PUT", path, body);
+const patch = <T,>(path: string, body: unknown) => send<T>("PATCH", path, body);
+const del = <T,>(path: string) => send<T>("DELETE", path);
+
+/** FastAPI 422 detail → one readable line ("field: message; …"). */
+export function errorText(e: unknown): string {
+  if (e instanceof ApiError) {
+    const d = e.detail;
+    if (typeof d === "string") return d;
+    if (Array.isArray(d)) {
+      return d
+        .map((x: { loc?: unknown[]; msg?: string }) => {
+          const loc = Array.isArray(x?.loc) ? x.loc.filter((p) => p !== "body").join(".") : "";
+          return `${loc ? `${loc}: ` : ""}${(x?.msg ?? "").replace(/^Value error, /, "")}`;
+        })
+        .join("; ");
+    }
+    return e.message;
+  }
+  return (e as Error)?.message ?? String(e);
+}
+
 export const api = {
+  // ── Trader desk: settings / positions / plan ───────────────────────────
+  settings: () => get<SettingsResponse>("/api/settings"),
+  saveSettings: (s: Settings) => put<SettingsResponse>("/api/settings", s),
+
+  positions: () => get<PositionsResponse>("/api/positions"),
+  refreshPositions: () => post<PositionsResponse>("/api/positions/refresh", {}),
+  createPosition: (body: PositionIn) => post<{ position: Position }>("/api/positions", body),
+  updatePosition: (id: string, body: PositionPatch) =>
+    patch<{ position: Position }>(`/api/positions/${encodeURIComponent(id)}`, body),
+  closePosition: (id: string, body: PositionCloseBody) =>
+    post<{ position: Position; realized_pnl: number | null; realized_r: number | null }>(
+      `/api/positions/${encodeURIComponent(id)}/close`,
+      body,
+    ),
+  deletePosition: (id: string) => del<{ deleted: string }>(`/api/positions/${encodeURIComponent(id)}`),
+  importPreview: (text: string, mapping?: Record<string, string>) =>
+    post<ImportPreview>("/api/positions/import", { text, mapping }),
+  importCommit: (rows: ImportCommitRow[], kind: Kind) =>
+    post<ImportCommitResponse>("/api/positions/import/commit", { rows, kind }),
+  exportPositions: () => get<Record<string, unknown>>("/api/positions/export"),
+
+  plan: (ticker: string, o: { asOf?: string; entry?: number; stop?: number; target?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (o.asOf) params.set("as_of", o.asOf);
+    if (o.entry) params.set("entry", String(o.entry));
+    if (o.stop) params.set("stop", String(o.stop));
+    if (o.target) params.set("target", String(o.target));
+    const q = params.toString();
+    return get<TradePlan>(`/api/plan/${encodeURIComponent(ticker)}${q ? `?${q}` : ""}`);
+  },
+
   system: () => get<SystemStatus>("/api/system"),
 
   // ── Legacy journal/runs/report routes (kept for Phase A reuse) ────────────

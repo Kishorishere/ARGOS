@@ -5,12 +5,16 @@ import type { SystemStatus } from "./types/api";
 import Dashboard from "./views/Dashboard";
 import Ticker from "./views/Ticker";
 import Analytics from "./views/Analytics";
+import Positions from "./views/Positions";
+import Settings from "./views/Settings";
 import CostChip from "./components/CostChip";
 
 /* Phase E — two top-level views plus a running cost meter in the header. */
 const NAV = [
   { to: "/", label: "Dashboard", glyph: "▦", end: true },
+  { to: "/positions", label: "Positions", glyph: "▤", end: true },
   { to: "/analytics", label: "Analytics", glyph: "◫", end: true },
+  { to: "/settings", label: "Settings", glyph: "⚙", end: true },
 ] as const;
 
 function Footer({ sys }: { sys: SystemStatus | null }) {
@@ -100,6 +104,8 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/t/:ticker" element={<Ticker />} />
           <Route path="/analytics" element={<Analytics />} />
+          <Route path="/positions" element={<Positions />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

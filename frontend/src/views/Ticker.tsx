@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import type { Snapshot, DecisionRow, Trigger } from "../types/snapshot";
@@ -15,6 +15,8 @@ import RiskPanel from "../components/panels/RiskPanel";
 import OwnershipPanel from "../components/panels/OwnershipPanel";
 import JournalDrawer from "../components/JournalDrawer";
 import AnalogCard from "../components/AnalogCard";
+import TradePlanCard from "../components/TradePlanCard";
+import type { ChartLevel } from "../types/plan";
 
 type PanelFocus = "fundamentals" | "sentiment" | "technicals" | "risk";
 
@@ -29,6 +31,9 @@ export default function Ticker() {
   const [inspectFocus, setInspectFocus] = useState<PanelFocus | null>(null);
   const [triggers, setTriggers] = useState<Trigger[] | null>(null);
   const [triggersErr, setTriggersErr] = useState<string | null>(null);
+  const [levels, setLevels] = useState<ChartLevel[]>([]);
+  const onLevels = useCallback((l: ChartLevel[]) => setLevels(l), []);
+  useEffect(() => setLevels([]), [ticker]);
 
   // Triggers are fetched once here and shared by the earnings banner and
   // the events band.
@@ -125,7 +130,12 @@ export default function Ticker() {
 
       {/* Band 1 — chart */}
       <div className="p-4">
-        <Chart ticker={ticker} />
+        <Chart ticker={ticker} levels={levels} />
+      </div>
+
+      {/* Band 1.1 — trade plan (zero LLM): size, stop, target, warnings. */}
+      <div className="px-4 pb-3">
+        <TradePlanCard ticker={ticker} onLevels={onLevels} />
       </div>
 
       {/* Band 1.25 — historical analogs (no LLM). */}

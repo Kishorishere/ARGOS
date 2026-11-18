@@ -15,6 +15,7 @@ import {
   CandlestickSeries,
   HistogramSeries,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   LineSeries,
@@ -27,6 +28,7 @@ import {
 } from "lightweight-charts";
 import { api } from "../lib/api";
 import type { DecisionRow, OhlcvBar } from "../types/snapshot";
+import type { ChartLevel } from "../types/plan";
 import { Chip, Panel } from "./ui";
 import { bollinger, macd, rsi, sma } from "../lib/indicators";
 import { fmt } from "../lib/pick";
@@ -47,6 +49,8 @@ const COLORS = {
   grid: "#00000010",
   text: "#6b7280",
   bg: "transparent",
+  entry: "#2563eb",
+  zone: "#2563eb80",
 } as const;
 
 /* Calendar-day lookback: one displayed year + ~300 days of warm-up so the
@@ -57,14 +61,14 @@ const VISIBLE_DAYS = 365;
 const BASE_HEIGHT = 520;   // price + RSI
 const MACD_HEIGHT = 120;   // added when MACD pane is on
 
-type Toggles = { bb: boolean; volume: boolean; macd: boolean };
+type Toggles = { bb: boolean; volume: boolean; macd: boolean; plan: boolean };
 
-export default function Chart({ ticker }: { ticker: string }) {
+export default function Chart({ ticker, levels }: { ticker: string; levels?: ChartLevel[] }) {
   const [bars, setBars] = useState<OhlcvBar[] | null>(null);
   const [decisions, setDecisions] = useState<DecisionRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [selected, setSelected] = useState<DecisionRow | null>(null);
-  const [toggles, setToggles] = useState<Toggles>({ bb: true, volume: true, macd: false });
+  const [toggles, setToggles] = useState<Toggles>({ bb: true, volume: true, macd: false, plan: true });
 
   useEffect(() => {
     let alive = true;
@@ -98,6 +102,7 @@ export default function Chart({ ticker }: { ticker: string }) {
           <ToggleBtn on={toggles.bb} onClick={() => flip("bb")} color={COLORS.bb} label="BB 20·2" />
           <ToggleBtn on={toggles.volume} onClick={() => flip("volume")} color="#9ca3af" label="Vol" />
           <ToggleBtn on={toggles.macd} onClick={() => flip("macd")} color={COLORS.macd} label="MACD" />
+          <ToggleBtn on={toggles.plan} onClick={() => flip("plan")} color={COLORS.entry} label="Plan" />
           <span className="inline-block w-[74px] text-right">
             <Chip tone="data">{bars ? `${bars.length} bars` : "— bars"}</Chip>
           </span>
@@ -112,6 +117,7 @@ export default function Chart({ ticker }: { ticker: string }) {
         toggles={toggles}
         err={err}
         onSelect={setSelected}
+        levels={levels}
       />
       {selected && (
         <JournalDrawer ticker={ticker} decision={selected} onClose={() => setSelected(null)} />
@@ -200,6 +206,7 @@ function ChartCanvas({
   toggles,
   err,
   onSelect,
+  levels,
 }: {
   ticker: string;
   bars: OhlcvBar[] | null;
@@ -207,6 +214,7 @@ function ChartCanvas({
   toggles: Toggles;
   err: string | null;
   onSelect: (d: DecisionRow) => void;
+  levels?: ChartLevel[];
 }) {
   const container = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLDivElement>(null);
@@ -215,6 +223,7 @@ function ChartCanvas({
   const macdRef = useRef<MacdRefs | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const fittedTicker = useRef<string | null>(null);
+  const priceLinesRef = useRef<IPriceLine[]>([]);
 
   // Latest values for handlers subscribed once at mount.
   const barsRef = useRef<OhlcvBar[] | null>(bars);
@@ -342,8 +351,32 @@ function ChartCanvas({
       macdRef.current = null;
       markersRef.current = null;
       fittedTicker.current = null;
+      priceLinesRef.current = [];
     };
   }, []);
+
+  // ── Trade-plan / position levels as price lines (no chart rebuild) ────
+  useEffect(() => {
+    const candle = seriesRef.current?.candle;
+    if (!candle) return;
+    for (const pl of priceLinesRef.current) candle.removePriceLine(pl);
+    priceLinesRef.current = [];
+    if (!toggles.plan || !levels || !levels.length) return;
+    const add = (price: number | undefined, color: string, style: LineStyle, title: string, width: 1 | 2 = 1, axis = true) => {
+      if (price == null || !Number.isFinite(price)) return;
+      priceLinesRef.current.push(
+        candle.createPriceLine({ price, color, lineWidth: width, lineStyle: style, axisLabelVisible: axis, title }),
+      );
+    };
+    for (const lv of levels) {
+      const tag = lv.label ? `${lv.label} ` : "";
+      add(lv.entry, COLORS.entry, LineStyle.Solid, `${tag}entry`, 1);
+      add(lv.stop, COLORS.down, LineStyle.Dashed, `${tag}stop`, 2);
+      add(lv.target, COLORS.up, LineStyle.Dashed, `${tag}target`, 2);
+      // Zone upper bound is the entry itself; draw the lower bound only.
+      if (lv.zone && lv.zone[0] !== lv.entry) add(lv.zone[0], COLORS.zone, LineStyle.Dotted, "zone low", 1, false);
+    }
+  }, [levels, toggles.plan]);
 
   // ── Push data into existing series ────────────────────────────────────
   useEffect(() => {
