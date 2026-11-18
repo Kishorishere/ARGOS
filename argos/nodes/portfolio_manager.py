@@ -30,6 +30,29 @@ DEFAULT_STOP_PCT = 0.08
 DEFAULT_TRAIL_ATR = 3.0     # Chandelier-style trail: 3×ATR (~10% at 3% ATR)
 
 
+def _exit_settings() -> dict:
+    """Stop/target/trail/time defaults from the trader's account settings
+    (argos.positions), falling back to the module defaults."""
+    try:
+        from argos.positions.service import get_settings
+        s = get_settings()
+        return {"stop_atr_mult": s.stop_atr_mult, "target_r": s.target_r,
+                "trail_atr_mult": s.trail_atr_mult or DEFAULT_TRAIL_ATR,
+                "time_stop_bars": s.time_stop_bars}
+    except Exception:  # noqa: BLE001
+        return {"stop_atr_mult": 2.0, "target_r": 2.0,
+                "trail_atr_mult": DEFAULT_TRAIL_ATR, "time_stop_bars": DEFAULT_HOLD_BARS}
+
+
+def _round_trip_cost() -> float:
+    """Decimal round-trip cost: ~0.10% US (spread+slippage), ~0.83% NEPSE."""
+    try:
+        from argos.market import is_nepse
+        return 0.0083 if is_nepse() else 0.0010
+    except Exception:  # noqa: BLE001
+        return 0.0010
+
+
 def _load_prompt() -> str:
     return PROMPT_PATH.read_text(encoding="utf-8")
 
@@ -181,16 +204,28 @@ def portfolio_manager_node(state: FuseState) -> dict:
         judge = state.get("judge_verdict") or {}
         atr_pct = _extract_atr_pct(state)
 
-        # U3: give the LLM concrete stop-sizing guidance based on realized vol.
-        # 1.5×atr_pct is a common Wilder-style stop; 2× that is a 2:1 R:R.
-        atr_block = (
-            f"## Volatility for stop-sizing\n"
-            f"ATR%% (current): {atr_pct:.2f}% — use this to size your stops:\n"
-            f"  - Suggested stop_loss_pct: {1.5*atr_pct/100:.4f} (≈ 1.5×ATR%%)\n"
-            f"  - Suggested take_profit_pct: {3.0*atr_pct/100:.4f} (2:1 R:R vs stop)\n"
-            if atr_pct is not None else
-            "## Volatility for stop-sizing\nATR%% unavailable — default stop 3%, target 6%.\n"
-        )
+        # U3: concrete exit guidance from the trader's account settings — the
+        # SAME stop multiple the sizer uses (it used to suggest 1.5×ATR while
+        # sizing assumed 2×ATR), target = target_r × stop, settings trail/time.
+        xs = _exit_settings()
+        rt_cost = _round_trip_cost()
+        if atr_pct is not None:
+            stop_frac = xs["stop_atr_mult"] * atr_pct / 100
+            atr_block = (
+                f"## Volatility for stop-sizing\n"
+                f"ATR% (current): {atr_pct:.2f}%\n"
+                f"  - Suggested stop_loss_pct: {stop_frac:.4f} ({xs['stop_atr_mult']}×ATR)\n"
+                f"  - Suggested take_profit_pct: {xs['target_r'] * stop_frac:.4f} ({xs['target_r']}R)\n"
+                f"  - Suggested trailing_stop_atr: {xs['trail_atr_mult']}\n"
+                f"  - Suggested time_stop_bars: {xs['time_stop_bars']}\n"
+                f"  - Round-trip cost (decimal): {rt_cost:.4f}\n"
+            )
+        else:
+            atr_block = (
+                "## Volatility for stop-sizing\nATR% unavailable — stop_loss_pct 0.08, "
+                f"take_profit_pct {0.08 * xs['target_r']:.2f}, trailing_stop_atr {xs['trail_atr_mult']}, "
+                f"time_stop_bars {xs['time_stop_bars']}, round-trip cost {rt_cost:.4f}.\n"
+            )
 
         judge_block = ""
         if judge:
@@ -322,14 +357,16 @@ def portfolio_manager_node(state: FuseState) -> dict:
                 # if the sizer couldn't compute a distance.
                 decision_dict["stop_loss_pct"] = (
                     kelly_out.get("stop_distance_pct") or DEFAULT_STOP_PCT)
+            xs = _exit_settings()
             if decision_dict.get("trailing_stop_atr") is None:
-                decision_dict["trailing_stop_atr"] = DEFAULT_TRAIL_ATR
+                decision_dict["trailing_stop_atr"] = xs["trail_atr_mult"] or DEFAULT_TRAIL_ATR
             if decision_dict.get("time_stop_bars") is None:
-                decision_dict["time_stop_bars"] = DEFAULT_HOLD_BARS
+                decision_dict["time_stop_bars"] = xs["time_stop_bars"] or DEFAULT_HOLD_BARS
             if decision_dict.get("take_profit_pct") is None:
-                # Terminal doesn't run a hard target; leaving None keeps the
-                # trail as the only upside limit.
-                pass
+                # target = target_r × stop (2R default) — consistent with the
+                # trade plan card instead of leaving the target empty.
+                decision_dict["take_profit_pct"] = round(
+                    xs["target_r"] * float(decision_dict["stop_loss_pct"]), 4)
 
         logger.info(
             "%s decision: %s (conf %.2f)  |  size: LLM %.3f -> Kelly %.3f  (edge %+.2f%%, agreement %.2f)",

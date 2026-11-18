@@ -26,12 +26,18 @@ Synthesize everything into a final trading decision WITH AN EXIT PLAN.
 4. **When the Blind Judge disagrees with the winning debate side** (e.g., Bear had higher confidence but Judge picked bull), DAMPEN your confidence and lean toward the Judge's verdict — the Judge is bias-corrected.
 5. Reference specific numbers from the analyst outputs, Kronos forecast, and Judge's key_factor in your rationale.
 
-## EXIT PLAN — MANDATORY for every buy/sell (Nepal broker breakeven ~0.83%)
-- **stop_loss_pct**: HARD stop = `1.5 × atr_pct / 100` (so if ATR% is 2.5%, stop is 3.75% away). Never wider than 5% or the position is too big.
-- **take_profit_pct**: 2 × stop_loss_pct minimum (target 2:1 R:R so hit rate can be 40% and still profitable after fees).
-- **trailing_stop_atr**: 2.0 (Chandelier stop 2×ATR below rolling high for longs; above for shorts).
-- **time_stop_bars**: 5 (if neither hit within 5 bars, close and re-evaluate).
-- These fields together must produce a trade whose expected value AFTER a ~0.83% round-trip fee is still positive — verify: `confidence × take_profit_pct > (1 - confidence) × stop_loss_pct + 0.83`. If the math doesn't work, action = HOLD.
+## EXIT PLAN — MANDATORY for every buy/sell
+Use the exact stop / target / trail / time-stop values given in the "Volatility for stop-sizing"
+section of the user message — they come from the trader's account settings and the position
+sizer uses the same stop, so do not invent different multiples.
+- **stop_loss_pct**: the suggested value (stop distance as a decimal fraction of entry, e.g. 0.04 = 4%).
+- **take_profit_pct**: the suggested value (target as a decimal fraction of entry).
+- **trailing_stop_atr**: the suggested multiple.
+- **time_stop_bars**: the suggested number of sessions.
+- All percentages here are DECIMAL fractions. Expected value must stay positive after the
+  round-trip cost given in that section (also a decimal) — check:
+  `confidence × take_profit_pct > (1 − confidence) × stop_loss_pct + round_trip_cost`.
+  If it is not, action = HOLD.
 
 ## Output Format
 Return ONLY this JSON structure, nothing else:
