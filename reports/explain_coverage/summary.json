@@ -1,0 +1,2757 @@
+{
+  "as_of": "2026-12-04",
+  "tickers": [
+    "NVDA",
+    "TSLA",
+    "ORCL",
+    "KO"
+  ],
+  "fit_n": 252,
+  "refit": 63,
+  "z_event": 2.0,
+  "z_control": 1.0,
+  "seed": 7,
+  "generated_at": "2026-12-07T05:26:46+00:00",
+  "per_ticker": {
+    "NVDA": {
+      "sector_etf": "XLK",
+      "name": "NVIDIA",
+      "sessions": 503,
+      "period": [
+        "2024-12-03",
+        "2026-12-04"
+      ],
+      "headline_from": "2026-01-07",
+      "n_earnings_dates": 26,
+      "days": [
+        {
+          "date": "2025-01-27",
+          "set": "event",
+          "own_pct": -7.77,
+          "z": -3.97,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-05",
+          "set": "event",
+          "own_pct": -3.58,
+          "z": -2.25,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-06",
+          "set": "event",
+          "own_pct": -3.32,
+          "z": -2.28,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-20",
+          "set": "event",
+          "own_pct": 3.0,
+          "z": 2.06,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-28",
+          "set": "event",
+          "own_pct": -3.23,
+          "z": -2.22,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-12",
+          "set": "event",
+          "own_pct": 2.97,
+          "z": 2.06,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-15",
+          "set": "event",
+          "own_pct": 3.21,
+          "z": 2.23,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-01-06",
+          "set": "event",
+          "own_pct": -3.3,
+          "z": -2.29,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-01-29",
+          "set": "event",
+          "own_pct": 4.69,
+          "z": 3.25,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 63
+        },
+        {
+          "date": "2026-01-30",
+          "set": "event",
+          "own_pct": 4.58,
+          "z": 3.18,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 41
+        },
+        {
+          "date": "2026-02-02",
+          "set": "event",
+          "own_pct": -4.69,
+          "z": -3.26,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 90
+        },
+        {
+          "date": "2026-02-04",
+          "set": "event",
+          "own_pct": 3.67,
+          "z": 2.55,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 67
+        },
+        {
+          "date": "2026-02-12",
+          "set": "event",
+          "own_pct": 2.94,
+          "z": 2.04,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 32
+        },
+        {
+          "date": "2026-02-23",
+          "set": "event",
+          "own_pct": 3.74,
+          "z": 2.6,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-04-13",
+          "set": "event",
+          "own_pct": -2.75,
+          "z": -2.09,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 28
+        },
+        {
+          "date": "2026-04-27",
+          "set": "event",
+          "own_pct": 3.66,
+          "z": 2.78,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 51
+        },
+        {
+          "date": "2026-04-29",
+          "set": "event",
+          "own_pct": -3.37,
+          "z": -2.56,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 31
+        },
+        {
+          "date": "2026-04-30",
+          "set": "event",
+          "own_pct": -4.38,
+          "z": -3.32,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 38
+        },
+        {
+          "date": "2026-05-01",
+          "set": "event",
+          "own_pct": -3.11,
+          "z": -2.36,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 36
+        },
+        {
+          "date": "2026-05-05",
+          "set": "event",
+          "own_pct": -4.46,
+          "z": -3.39,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 40
+        },
+        {
+          "date": "2026-05-08",
+          "set": "event",
+          "own_pct": -3.95,
+          "z": -3.0,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 63
+        },
+        {
+          "date": "2026-05-12",
+          "set": "event",
+          "own_pct": 3.34,
+          "z": 2.54,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 39
+        },
+        {
+          "date": "2026-05-21",
+          "set": "event",
+          "own_pct": -3.17,
+          "z": -2.41,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 96
+        },
+        {
+          "date": "2026-05-22",
+          "set": "event",
+          "own_pct": -3.48,
+          "z": -2.64,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 55
+        },
+        {
+          "date": "2026-05-26",
+          "set": "event",
+          "own_pct": -4.57,
+          "z": -3.47,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 57
+        },
+        {
+          "date": "2026-05-29",
+          "set": "event",
+          "own_pct": -5.42,
+          "z": -4.11,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 30
+        },
+        {
+          "date": "2026-06-02",
+          "set": "event",
+          "own_pct": -2.92,
+          "z": -2.22,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 53
+        },
+        {
+          "date": "2026-06-04",
+          "set": "event",
+          "own_pct": 5.19,
+          "z": 3.94,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 43
+        },
+        {
+          "date": "2026-06-05",
+          "set": "event",
+          "own_pct": 4.43,
+          "z": 3.36,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 35
+        },
+        {
+          "date": "2026-07-07",
+          "set": "event",
+          "own_pct": 3.53,
+          "z": 2.38,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 28
+        },
+        {
+          "date": "2026-07-09",
+          "set": "event",
+          "own_pct": -3.16,
+          "z": -2.14,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 54
+        },
+        {
+          "date": "2026-07-10",
+          "set": "event",
+          "own_pct": 3.7,
+          "z": 2.5,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 26
+        },
+        {
+          "date": "2026-07-27",
+          "set": "event",
+          "own_pct": -4.06,
+          "z": -2.75,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 65
+        },
+        {
+          "date": "2026-07-30",
+          "set": "event",
+          "own_pct": -3.62,
+          "z": -2.44,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 26
+        },
+        {
+          "date": "2026-07-31",
+          "set": "event",
+          "own_pct": 3.16,
+          "z": 2.14,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 29
+        },
+        {
+          "date": "2026-08-04",
+          "set": "event",
+          "own_pct": -3.11,
+          "z": -2.1,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 23
+        },
+        {
+          "date": "2026-08-05",
+          "set": "event",
+          "own_pct": 3.99,
+          "z": 2.7,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 43
+        },
+        {
+          "date": "2026-08-27",
+          "set": "event",
+          "own_pct": 4.75,
+          "z": 3.21,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 108
+        },
+        {
+          "date": "2026-09-02",
+          "set": "event",
+          "own_pct": 3.19,
+          "z": 2.16,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 24
+        },
+        {
+          "date": "2026-11-04",
+          "set": "event",
+          "own_pct": -3.86,
+          "z": -2.33,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 29
+        },
+        {
+          "date": "2026-11-09",
+          "set": "event",
+          "own_pct": -8.5,
+          "z": -5.13,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 106
+        },
+        {
+          "date": "2026-11-10",
+          "set": "event",
+          "own_pct": -4.47,
+          "z": -2.69,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 86
+        },
+        {
+          "date": "2026-11-12",
+          "set": "event",
+          "own_pct": -4.0,
+          "z": -2.41,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 134
+        },
+        {
+          "date": "2026-11-20",
+          "set": "event",
+          "own_pct": -7.01,
+          "z": -4.23,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 71
+        },
+        {
+          "date": "2026-11-23",
+          "set": "event",
+          "own_pct": 18.02,
+          "z": 10.87,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 113
+        },
+        {
+          "date": "2026-12-04",
+          "set": "event",
+          "own_pct": -4.17,
+          "z": -2.52,
+          "earnings": false,
+          "headline": false,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-13",
+          "set": "control",
+          "own_pct": -0.0,
+          "z": -0.0,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-17",
+          "set": "control",
+          "own_pct": 0.42,
+          "z": 0.22,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-21",
+          "set": "control",
+          "own_pct": 1.33,
+          "z": 0.68,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-22",
+          "set": "control",
+          "own_pct": -0.57,
+          "z": -0.29,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-03",
+          "set": "control",
+          "own_pct": -0.33,
+          "z": -0.17,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-04",
+          "set": "control",
+          "own_pct": -1.05,
+          "z": -0.54,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-07",
+          "set": "control",
+          "own_pct": 1.88,
+          "z": 0.96,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-13",
+          "set": "control",
+          "own_pct": 0.93,
+          "z": 0.47,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-18",
+          "set": "control",
+          "own_pct": -1.52,
+          "z": -0.78,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-27",
+          "set": "control",
+          "own_pct": -1.59,
+          "z": -0.81,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-05",
+          "set": "control",
+          "own_pct": -1.01,
+          "z": -0.52,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-07",
+          "set": "control",
+          "own_pct": -1.23,
+          "z": -0.63,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-01",
+          "set": "control",
+          "own_pct": 0.03,
+          "z": 0.02,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-07",
+          "set": "control",
+          "own_pct": 1.44,
+          "z": 0.74,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-14",
+          "set": "control",
+          "own_pct": -1.08,
+          "z": -0.55,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-22",
+          "set": "control",
+          "own_pct": -0.3,
+          "z": -0.16,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-29",
+          "set": "control",
+          "own_pct": 0.05,
+          "z": 0.03,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-21",
+          "set": "control",
+          "own_pct": 0.47,
+          "z": 0.24,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-18",
+          "set": "control",
+          "own_pct": 0.55,
+          "z": 0.35,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-26",
+          "set": "control",
+          "own_pct": 0.01,
+          "z": 0.01,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-07-01",
+          "set": "control",
+          "own_pct": -0.43,
+          "z": -0.27,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-07-16",
+          "set": "control",
+          "own_pct": 0.15,
+          "z": 0.1,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-22",
+          "set": "control",
+          "own_pct": 0.82,
+          "z": 0.52,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-09",
+          "set": "control",
+          "own_pct": 1.34,
+          "z": 0.92,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-24",
+          "set": "control",
+          "own_pct": 0.34,
+          "z": 0.24,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-07",
+          "set": "control",
+          "own_pct": 1.22,
+          "z": 0.84,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-10",
+          "set": "control",
+          "own_pct": -0.73,
+          "z": -0.5,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-11",
+          "set": "control",
+          "own_pct": 0.35,
+          "z": 0.25,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-01-02",
+          "set": "control",
+          "own_pct": 0.95,
+          "z": 0.66,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-01-12",
+          "set": "control",
+          "own_pct": -0.9,
+          "z": -0.63,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 69
+        },
+        {
+          "date": "2026-01-20",
+          "set": "control",
+          "own_pct": -0.96,
+          "z": -0.67,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 82
+        },
+        {
+          "date": "2026-04-24",
+          "set": "control",
+          "own_pct": -0.35,
+          "z": -0.27,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 41
+        },
+        {
+          "date": "2026-06-23",
+          "set": "control",
+          "own_pct": 0.7,
+          "z": 0.48,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 40
+        },
+        {
+          "date": "2026-06-26",
+          "set": "control",
+          "own_pct": 0.54,
+          "z": 0.37,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 33
+        },
+        {
+          "date": "2026-07-20",
+          "set": "control",
+          "own_pct": 0.15,
+          "z": 0.1,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 47
+        },
+        {
+          "date": "2026-07-24",
+          "set": "control",
+          "own_pct": 0.78,
+          "z": 0.53,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 28
+        },
+        {
+          "date": "2026-07-29",
+          "set": "control",
+          "own_pct": -0.52,
+          "z": -0.35,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 33
+        },
+        {
+          "date": "2026-08-07",
+          "set": "control",
+          "own_pct": 0.6,
+          "z": 0.41,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 32
+        },
+        {
+          "date": "2026-08-13",
+          "set": "control",
+          "own_pct": -0.62,
+          "z": -0.42,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 42
+        },
+        {
+          "date": "2026-08-18",
+          "set": "control",
+          "own_pct": 0.54,
+          "z": 0.37,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 23
+        },
+        {
+          "date": "2026-08-21",
+          "set": "control",
+          "own_pct": -1.11,
+          "z": -0.75,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 17
+        },
+        {
+          "date": "2026-08-24",
+          "set": "control",
+          "own_pct": -0.85,
+          "z": -0.58,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 55
+        },
+        {
+          "date": "2026-10-02",
+          "set": "control",
+          "own_pct": 0.16,
+          "z": 0.09,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 56
+        },
+        {
+          "date": "2026-10-05",
+          "set": "control",
+          "own_pct": 1.34,
+          "z": 0.81,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 63
+        },
+        {
+          "date": "2026-10-21",
+          "set": "control",
+          "own_pct": 0.85,
+          "z": 0.51,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 83
+        },
+        {
+          "date": "2026-11-30",
+          "set": "control",
+          "own_pct": 0.18,
+          "z": 0.11,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 90
+        }
+      ]
+    },
+    "TSLA": {
+      "sector_etf": "XLY",
+      "name": "Tesla",
+      "sessions": 503,
+      "period": [
+        "2024-12-03",
+        "2026-12-04"
+      ],
+      "headline_from": "2026-01-07",
+      "n_earnings_dates": 70,
+      "days": [
+        {
+          "date": "2025-01-27",
+          "set": "event",
+          "own_pct": -8.41,
+          "z": -3.74,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-25",
+          "set": "event",
+          "own_pct": -7.95,
+          "z": -3.54,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-10",
+          "set": "event",
+          "own_pct": -8.44,
+          "z": -3.7,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-11",
+          "set": "event",
+          "own_pct": 5.75,
+          "z": 2.52,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-12",
+          "set": "event",
+          "own_pct": 6.21,
+          "z": 2.72,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-03",
+          "set": "event",
+          "own_pct": 7.73,
+          "z": 3.38,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-04",
+          "set": "event",
+          "own_pct": -6.76,
+          "z": -2.96,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-12",
+          "set": "event",
+          "own_pct": -5.32,
+          "z": -2.33,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-05",
+          "set": "event",
+          "own_pct": -6.54,
+          "z": -2.86,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-27",
+          "set": "event",
+          "own_pct": -5.72,
+          "z": -2.38,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-07-01",
+          "set": "event",
+          "own_pct": -7.06,
+          "z": -2.95,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-10",
+          "set": "event",
+          "own_pct": 5.03,
+          "z": 2.09,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-12",
+          "set": "event",
+          "own_pct": 5.2,
+          "z": 2.16,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-21",
+          "set": "event",
+          "own_pct": -5.42,
+          "z": -2.25,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-31",
+          "set": "event",
+          "own_pct": -5.05,
+          "z": -2.1,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-21",
+          "set": "event",
+          "own_pct": -6.25,
+          "z": -2.6,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-25",
+          "set": "event",
+          "own_pct": -5.53,
+          "z": -2.3,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-01-06",
+          "set": "event",
+          "own_pct": -5.47,
+          "z": -2.37,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-04-08",
+          "set": "event",
+          "own_pct": -6.34,
+          "z": -2.81,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 43
+        },
+        {
+          "date": "2026-05-11",
+          "set": "event",
+          "own_pct": 5.57,
+          "z": 2.47,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 38
+        },
+        {
+          "date": "2026-06-22",
+          "set": "event",
+          "own_pct": 4.19,
+          "z": 2.1,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 59
+        },
+        {
+          "date": "2026-06-23",
+          "set": "event",
+          "own_pct": -4.27,
+          "z": -2.14,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 51
+        },
+        {
+          "date": "2026-06-29",
+          "set": "event",
+          "own_pct": 4.03,
+          "z": 2.02,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 45
+        },
+        {
+          "date": "2026-07-02",
+          "set": "event",
+          "own_pct": -6.31,
+          "z": -3.16,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 67
+        },
+        {
+          "date": "2026-07-06",
+          "set": "event",
+          "own_pct": 5.21,
+          "z": 2.61,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 98
+        },
+        {
+          "date": "2026-07-23",
+          "set": "event",
+          "own_pct": -7.31,
+          "z": -3.66,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 136
+        },
+        {
+          "date": "2026-07-31",
+          "set": "event",
+          "own_pct": -5.01,
+          "z": -2.51,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 46
+        },
+        {
+          "date": "2026-08-24",
+          "set": "event",
+          "own_pct": -4.37,
+          "z": -2.19,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 21
+        },
+        {
+          "date": "2026-08-27",
+          "set": "event",
+          "own_pct": 4.63,
+          "z": 2.32,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 3
+        },
+        {
+          "date": "2026-08-31",
+          "set": "event",
+          "own_pct": 6.28,
+          "z": 3.15,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 5
+        },
+        {
+          "date": "2026-09-08",
+          "set": "event",
+          "own_pct": 5.29,
+          "z": 2.65,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 80
+        },
+        {
+          "date": "2026-11-04",
+          "set": "event",
+          "own_pct": -10.18,
+          "z": -4.75,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 59
+        },
+        {
+          "date": "2025-01-28",
+          "set": "control",
+          "own_pct": 2.0,
+          "z": 0.89,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-31",
+          "set": "control",
+          "own_pct": 1.46,
+          "z": 0.65,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-18",
+          "set": "control",
+          "own_pct": 1.41,
+          "z": 0.63,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-04",
+          "set": "control",
+          "own_pct": -0.46,
+          "z": -0.21,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-07",
+          "set": "control",
+          "own_pct": 1.6,
+          "z": 0.7,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-27",
+          "set": "control",
+          "own_pct": -0.17,
+          "z": -0.08,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-02",
+          "set": "control",
+          "own_pct": -0.8,
+          "z": -0.35,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-20",
+          "set": "control",
+          "own_pct": -0.79,
+          "z": -0.33,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-07",
+          "set": "control",
+          "own_pct": 0.7,
+          "z": 0.29,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-14",
+          "set": "control",
+          "own_pct": -0.71,
+          "z": -0.29,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-01",
+          "set": "control",
+          "own_pct": 1.63,
+          "z": 0.68,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-15",
+          "set": "control",
+          "own_pct": 1.62,
+          "z": 0.67,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-05",
+          "set": "control",
+          "own_pct": -1.28,
+          "z": -0.55,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-12",
+          "set": "control",
+          "own_pct": 0.43,
+          "z": 0.18,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-02-03",
+          "set": "control",
+          "own_pct": 1.51,
+          "z": 0.65,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 44
+        },
+        {
+          "date": "2026-03-03",
+          "set": "control",
+          "own_pct": -0.97,
+          "z": -0.42,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 13
+        },
+        {
+          "date": "2026-03-12",
+          "set": "control",
+          "own_pct": 1.54,
+          "z": 0.68,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 33
+        },
+        {
+          "date": "2026-04-10",
+          "set": "control",
+          "own_pct": 0.61,
+          "z": 0.27,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 31
+        },
+        {
+          "date": "2026-04-13",
+          "set": "control",
+          "own_pct": -0.68,
+          "z": -0.3,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 56
+        },
+        {
+          "date": "2026-05-05",
+          "set": "control",
+          "own_pct": -1.11,
+          "z": -0.49,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 29
+        },
+        {
+          "date": "2026-05-14",
+          "set": "control",
+          "own_pct": 0.05,
+          "z": 0.02,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 34
+        },
+        {
+          "date": "2026-05-29",
+          "set": "control",
+          "own_pct": 1.01,
+          "z": 0.45,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 28
+        },
+        {
+          "date": "2026-06-16",
+          "set": "control",
+          "own_pct": -1.5,
+          "z": -0.75,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 34
+        },
+        {
+          "date": "2026-07-01",
+          "set": "control",
+          "own_pct": -0.15,
+          "z": -0.07,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 39
+        },
+        {
+          "date": "2026-07-09",
+          "set": "control",
+          "own_pct": 0.81,
+          "z": 0.41,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 31
+        },
+        {
+          "date": "2026-07-14",
+          "set": "control",
+          "own_pct": 0.62,
+          "z": 0.31,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 19
+        },
+        {
+          "date": "2026-07-17",
+          "set": "control",
+          "own_pct": 0.18,
+          "z": 0.09,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 25
+        },
+        {
+          "date": "2026-08-26",
+          "set": "control",
+          "own_pct": -0.06,
+          "z": -0.03,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 5
+        },
+        {
+          "date": "2026-09-21",
+          "set": "control",
+          "own_pct": 0.15,
+          "z": 0.07,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 46
+        },
+        {
+          "date": "2026-10-29",
+          "set": "control",
+          "own_pct": -0.97,
+          "z": -0.45,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 22
+        },
+        {
+          "date": "2026-11-17",
+          "set": "control",
+          "own_pct": 2.02,
+          "z": 0.94,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 35
+        },
+        {
+          "date": "2026-12-02",
+          "set": "control",
+          "own_pct": 0.1,
+          "z": 0.05,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 43
+        }
+      ]
+    },
+    "ORCL": {
+      "sector_etf": "XLK",
+      "name": "Oracle",
+      "sessions": 503,
+      "period": [
+        "2024-12-03",
+        "2026-12-04"
+      ],
+      "headline_from": "2026-01-07",
+      "n_earnings_dates": 43,
+      "days": [
+        {
+          "date": "2024-12-10",
+          "set": "event",
+          "own_pct": -5.95,
+          "z": -3.3,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-21",
+          "set": "event",
+          "own_pct": 6.04,
+          "z": 3.35,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-22",
+          "set": "event",
+          "own_pct": 4.97,
+          "z": 2.76,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-27",
+          "set": "event",
+          "own_pct": -11.26,
+          "z": -6.25,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-30",
+          "set": "event",
+          "own_pct": 4.69,
+          "z": 2.61,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-06",
+          "set": "event",
+          "own_pct": -4.36,
+          "z": -2.42,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-12",
+          "set": "event",
+          "own_pct": 11.59,
+          "z": 6.29,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-13",
+          "set": "event",
+          "own_pct": 8.86,
+          "z": 4.81,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-07-02",
+          "set": "event",
+          "own_pct": 3.88,
+          "z": 2.1,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-13",
+          "set": "event",
+          "own_pct": -3.96,
+          "z": -2.15,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-19",
+          "set": "event",
+          "own_pct": -4.27,
+          "z": -2.32,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-29",
+          "set": "event",
+          "own_pct": -4.57,
+          "z": -2.48,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-05",
+          "set": "event",
+          "own_pct": 4.26,
+          "z": 2.31,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-10",
+          "set": "event",
+          "own_pct": 28.12,
+          "z": 14.03,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-11",
+          "set": "event",
+          "own_pct": -6.46,
+          "z": -3.22,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-12",
+          "set": "event",
+          "own_pct": -5.15,
+          "z": -2.57,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-22",
+          "set": "event",
+          "own_pct": 4.16,
+          "z": 2.07,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-25",
+          "set": "event",
+          "own_pct": -5.72,
+          "z": -2.85,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-17",
+          "set": "event",
+          "own_pct": -7.11,
+          "z": -3.55,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-20",
+          "set": "event",
+          "own_pct": -6.06,
+          "z": -3.02,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-30",
+          "set": "event",
+          "own_pct": -5.68,
+          "z": -2.83,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-12",
+          "set": "event",
+          "own_pct": -4.4,
+          "z": -2.2,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-21",
+          "set": "event",
+          "own_pct": -5.83,
+          "z": -2.91,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-11",
+          "set": "event",
+          "own_pct": -9.75,
+          "z": -3.46,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-01-27",
+          "set": "event",
+          "own_pct": -6.81,
+          "z": -2.42,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 9
+        },
+        {
+          "date": "2026-02-09",
+          "set": "event",
+          "own_pct": 6.22,
+          "z": 2.2,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 38
+        },
+        {
+          "date": "2026-03-11",
+          "set": "event",
+          "own_pct": 7.34,
+          "z": 2.49,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 138
+        },
+        {
+          "date": "2026-04-13",
+          "set": "event",
+          "own_pct": 8.67,
+          "z": 2.94,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 28
+        },
+        {
+          "date": "2026-04-24",
+          "set": "event",
+          "own_pct": -7.14,
+          "z": -2.42,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 22
+        },
+        {
+          "date": "2026-05-08",
+          "set": "event",
+          "own_pct": -6.14,
+          "z": -2.08,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 5
+        },
+        {
+          "date": "2026-06-04",
+          "set": "event",
+          "own_pct": 7.25,
+          "z": 2.46,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 11
+        },
+        {
+          "date": "2026-06-11",
+          "set": "event",
+          "own_pct": -14.43,
+          "z": -4.41,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 114
+        },
+        {
+          "date": "2026-06-22",
+          "set": "event",
+          "own_pct": -6.94,
+          "z": -2.12,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 16
+        },
+        {
+          "date": "2026-07-15",
+          "set": "event",
+          "own_pct": 6.99,
+          "z": 2.14,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 25
+        },
+        {
+          "date": "2026-08-03",
+          "set": "event",
+          "own_pct": 7.94,
+          "z": 2.43,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 19
+        },
+        {
+          "date": "2026-10-28",
+          "set": "event",
+          "own_pct": 9.19,
+          "z": 2.62,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 32
+        },
+        {
+          "date": "2025-01-08",
+          "set": "control",
+          "own_pct": 0.64,
+          "z": 0.36,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-03",
+          "set": "control",
+          "own_pct": 0.23,
+          "z": 0.13,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-05",
+          "set": "control",
+          "own_pct": 1.23,
+          "z": 0.68,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-10",
+          "set": "control",
+          "own_pct": 1.37,
+          "z": 0.76,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-13",
+          "set": "control",
+          "own_pct": -0.34,
+          "z": -0.19,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-19",
+          "set": "control",
+          "own_pct": 0.84,
+          "z": 0.47,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-10",
+          "set": "control",
+          "own_pct": 0.35,
+          "z": 0.18,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-03",
+          "set": "control",
+          "own_pct": 1.41,
+          "z": 0.74,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-01",
+          "set": "control",
+          "own_pct": 1.85,
+          "z": 0.97,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-12",
+          "set": "control",
+          "own_pct": -0.35,
+          "z": -0.18,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-26",
+          "set": "control",
+          "own_pct": -0.99,
+          "z": -0.54,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-09",
+          "set": "control",
+          "own_pct": 1.1,
+          "z": 0.55,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-17",
+          "set": "control",
+          "own_pct": -1.27,
+          "z": -0.63,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-15",
+          "set": "control",
+          "own_pct": 0.28,
+          "z": 0.14,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-22",
+          "set": "control",
+          "own_pct": 0.31,
+          "z": 0.15,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-25",
+          "set": "control",
+          "own_pct": -1.49,
+          "z": -0.74,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-01",
+          "set": "control",
+          "own_pct": -0.85,
+          "z": -0.42,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-09",
+          "set": "control",
+          "own_pct": -0.37,
+          "z": -0.13,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-02-18",
+          "set": "control",
+          "own_pct": -0.18,
+          "z": -0.06,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 12
+        },
+        {
+          "date": "2026-02-19",
+          "set": "control",
+          "own_pct": 0.98,
+          "z": 0.35,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 9
+        },
+        {
+          "date": "2026-03-16",
+          "set": "control",
+          "own_pct": -1.05,
+          "z": -0.36,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 25
+        },
+        {
+          "date": "2026-03-17",
+          "set": "control",
+          "own_pct": -1.67,
+          "z": -0.57,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 20
+        },
+        {
+          "date": "2026-03-23",
+          "set": "control",
+          "own_pct": 1.76,
+          "z": 0.59,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 15
+        },
+        {
+          "date": "2026-04-10",
+          "set": "control",
+          "own_pct": -0.93,
+          "z": -0.32,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 15
+        },
+        {
+          "date": "2026-04-30",
+          "set": "control",
+          "own_pct": -0.17,
+          "z": -0.06,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 13
+        },
+        {
+          "date": "2026-05-12",
+          "set": "control",
+          "own_pct": -0.18,
+          "z": -0.06,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 14
+        },
+        {
+          "date": "2026-05-22",
+          "set": "control",
+          "own_pct": -0.51,
+          "z": -0.17,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 4
+        },
+        {
+          "date": "2026-08-06",
+          "set": "control",
+          "own_pct": -0.2,
+          "z": -0.06,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 10
+        },
+        {
+          "date": "2026-08-25",
+          "set": "control",
+          "own_pct": -0.02,
+          "z": -0.01,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 2
+        },
+        {
+          "date": "2026-08-28",
+          "set": "control",
+          "own_pct": 2.61,
+          "z": 0.8,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 2
+        },
+        {
+          "date": "2026-08-31",
+          "set": "control",
+          "own_pct": -2.8,
+          "z": -0.86,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 4
+        },
+        {
+          "date": "2026-09-16",
+          "set": "control",
+          "own_pct": 1.58,
+          "z": 0.45,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 19
+        },
+        {
+          "date": "2026-09-25",
+          "set": "control",
+          "own_pct": -2.66,
+          "z": -0.76,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 34
+        },
+        {
+          "date": "2026-11-05",
+          "set": "control",
+          "own_pct": 2.85,
+          "z": 0.81,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 22
+        },
+        {
+          "date": "2026-11-19",
+          "set": "control",
+          "own_pct": -1.18,
+          "z": -0.34,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 11
+        },
+        {
+          "date": "2026-11-23",
+          "set": "control",
+          "own_pct": 1.28,
+          "z": 0.37,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 30
+        }
+      ]
+    },
+    "KO": {
+      "sector_etf": "XLP",
+      "name": "Coca-Cola",
+      "sessions": 503,
+      "period": [
+        "2024-12-03",
+        "2026-12-04"
+      ],
+      "headline_from": "2026-01-07",
+      "n_earnings_dates": 33,
+      "days": [
+        {
+          "date": "2024-12-04",
+          "set": "event",
+          "own_pct": -1.72,
+          "z": -3.18,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2024-12-12",
+          "set": "event",
+          "own_pct": 1.54,
+          "z": 2.84,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2024-12-17",
+          "set": "event",
+          "own_pct": 1.45,
+          "z": 2.67,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-01-08",
+          "set": "event",
+          "own_pct": 1.27,
+          "z": 2.35,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-11",
+          "set": "event",
+          "own_pct": 3.72,
+          "z": 6.87,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-12",
+          "set": "event",
+          "own_pct": 1.65,
+          "z": 3.04,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-24",
+          "set": "event",
+          "own_pct": -1.43,
+          "z": -2.65,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-04",
+          "set": "event",
+          "own_pct": -1.55,
+          "z": -2.87,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-21",
+          "set": "event",
+          "own_pct": -1.46,
+          "z": -2.27,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-08",
+          "set": "event",
+          "own_pct": 1.36,
+          "z": 2.13,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-08",
+          "set": "event",
+          "own_pct": -1.44,
+          "z": -2.25,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-15",
+          "set": "event",
+          "own_pct": 1.47,
+          "z": 2.3,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-20",
+          "set": "event",
+          "own_pct": -1.38,
+          "z": -2.07,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-07-22",
+          "set": "event",
+          "own_pct": -1.57,
+          "z": -2.36,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-16",
+          "set": "event",
+          "own_pct": 1.36,
+          "z": 2.01,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-21",
+          "set": "event",
+          "own_pct": 4.48,
+          "z": 6.61,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-11-21",
+          "set": "event",
+          "own_pct": 1.45,
+          "z": 2.15,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-11",
+          "set": "event",
+          "own_pct": -2.28,
+          "z": -3.1,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-02-17",
+          "set": "event",
+          "own_pct": 2.64,
+          "z": 3.58,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 12
+        },
+        {
+          "date": "2026-04-28",
+          "set": "event",
+          "own_pct": 2.89,
+          "z": 3.94,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 53
+        },
+        {
+          "date": "2026-04-30",
+          "set": "event",
+          "own_pct": -1.49,
+          "z": -2.03,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 4
+        },
+        {
+          "date": "2026-06-04",
+          "set": "event",
+          "own_pct": -2.3,
+          "z": -3.13,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 6
+        },
+        {
+          "date": "2026-06-26",
+          "set": "event",
+          "own_pct": 1.77,
+          "z": 2.37,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 9
+        },
+        {
+          "date": "2026-07-02",
+          "set": "event",
+          "own_pct": 1.67,
+          "z": 2.24,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 5
+        },
+        {
+          "date": "2026-07-17",
+          "set": "event",
+          "own_pct": -3.61,
+          "z": -4.85,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 14
+        },
+        {
+          "date": "2026-07-28",
+          "set": "event",
+          "own_pct": 3.2,
+          "z": 4.3,
+          "earnings": true,
+          "headline": true,
+          "n_headlines": 44
+        },
+        {
+          "date": "2026-07-30",
+          "set": "event",
+          "own_pct": 1.58,
+          "z": 2.13,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 10
+        },
+        {
+          "date": "2024-12-27",
+          "set": "control",
+          "own_pct": 0.1,
+          "z": 0.19,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-02-13",
+          "set": "control",
+          "own_pct": 0.29,
+          "z": 0.54,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-03-13",
+          "set": "control",
+          "own_pct": -0.26,
+          "z": -0.4,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-17",
+          "set": "control",
+          "own_pct": -0.34,
+          "z": -0.53,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-04-29",
+          "set": "control",
+          "own_pct": 0.05,
+          "z": 0.07,
+          "earnings": true,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-05-06",
+          "set": "control",
+          "own_pct": 0.03,
+          "z": 0.05,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-13",
+          "set": "control",
+          "own_pct": 0.08,
+          "z": 0.12,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-06-17",
+          "set": "control",
+          "own_pct": -0.55,
+          "z": -0.83,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-08-08",
+          "set": "control",
+          "own_pct": -0.27,
+          "z": -0.4,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-09-03",
+          "set": "control",
+          "own_pct": 0.1,
+          "z": 0.15,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-08",
+          "set": "control",
+          "own_pct": -0.34,
+          "z": -0.51,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-10-20",
+          "set": "control",
+          "own_pct": 0.31,
+          "z": 0.46,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-24",
+          "set": "control",
+          "own_pct": -0.38,
+          "z": -0.52,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2025-12-31",
+          "set": "control",
+          "own_pct": 0.23,
+          "z": 0.32,
+          "earnings": false,
+          "headline": null,
+          "n_headlines": 0
+        },
+        {
+          "date": "2026-02-06",
+          "set": "control",
+          "own_pct": -0.14,
+          "z": -0.19,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 4
+        },
+        {
+          "date": "2026-02-13",
+          "set": "control",
+          "own_pct": -0.73,
+          "z": -0.99,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 5
+        },
+        {
+          "date": "2026-02-23",
+          "set": "control",
+          "own_pct": -0.54,
+          "z": -0.74,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 7
+        },
+        {
+          "date": "2026-02-25",
+          "set": "control",
+          "own_pct": 0.69,
+          "z": 0.93,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 4
+        },
+        {
+          "date": "2026-03-10",
+          "set": "control",
+          "own_pct": 0.34,
+          "z": 0.47,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 5
+        },
+        {
+          "date": "2026-03-23",
+          "set": "control",
+          "own_pct": 0.27,
+          "z": 0.37,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 5
+        },
+        {
+          "date": "2026-04-07",
+          "set": "control",
+          "own_pct": -0.14,
+          "z": -0.2,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 3
+        },
+        {
+          "date": "2026-04-16",
+          "set": "control",
+          "own_pct": -0.55,
+          "z": -0.75,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 3
+        },
+        {
+          "date": "2026-05-20",
+          "set": "control",
+          "own_pct": 0.33,
+          "z": 0.45,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 6
+        },
+        {
+          "date": "2026-05-22",
+          "set": "control",
+          "own_pct": 0.3,
+          "z": 0.41,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 3
+        },
+        {
+          "date": "2026-07-23",
+          "set": "control",
+          "own_pct": -0.29,
+          "z": -0.4,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 6
+        },
+        {
+          "date": "2026-09-22",
+          "set": "control",
+          "own_pct": 0.81,
+          "z": 0.99,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 8
+        },
+        {
+          "date": "2026-11-16",
+          "set": "control",
+          "own_pct": -0.39,
+          "z": -0.48,
+          "earnings": false,
+          "headline": true,
+          "n_headlines": 10
+        }
+      ]
+    }
+  },
+  "summary": {
+    "per_ticker": [
+      {
+        "ticker": "NVDA",
+        "event_earnings": [
+          3,
+          46
+        ],
+        "event_headline": [
+          36,
+          37
+        ],
+        "event_either": [
+          36,
+          37
+        ],
+        "control_earnings": [
+          1,
+          46
+        ],
+        "control_headline": [
+          17,
+          17
+        ],
+        "control_either": [
+          17,
+          17
+        ]
+      },
+      {
+        "ticker": "TSLA",
+        "event_earnings": [
+          4,
+          32
+        ],
+        "event_headline": [
+          14,
+          14
+        ],
+        "event_either": [
+          14,
+          14
+        ],
+        "control_earnings": [
+          0,
+          32
+        ],
+        "control_headline": [
+          18,
+          18
+        ],
+        "control_either": [
+          18,
+          18
+        ]
+      },
+      {
+        "ticker": "ORCL",
+        "event_earnings": [
+          6,
+          36
+        ],
+        "event_headline": [
+          12,
+          12
+        ],
+        "event_either": [
+          12,
+          12
+        ],
+        "control_earnings": [
+          2,
+          36
+        ],
+        "control_headline": [
+          18,
+          18
+        ],
+        "control_either": [
+          18,
+          18
+        ]
+      },
+      {
+        "ticker": "KO",
+        "event_earnings": [
+          6,
+          27
+        ],
+        "event_headline": [
+          9,
+          9
+        ],
+        "event_either": [
+          9,
+          9
+        ],
+        "control_earnings": [
+          1,
+          27
+        ],
+        "control_headline": [
+          13,
+          13
+        ],
+        "control_either": [
+          13,
+          13
+        ]
+      }
+    ],
+    "pooled": {
+      "event_earnings": [
+        19,
+        141,
+        0.0879924307457882,
+        0.20088590255072325
+      ],
+      "event_headline": [
+        71,
+        72,
+        0.9254321971571302,
+        0.9975441113595678
+      ],
+      "event_either": [
+        71,
+        72,
+        0.9254321971571302,
+        0.9975441113595678
+      ],
+      "control_earnings": [
+        4,
+        141,
+        0.011086016785375557,
+        0.07066950096643054
+      ],
+      "control_headline": [
+        66,
+        66,
+        0.9449955327483907,
+        1.0
+      ],
+      "control_either": [
+        66,
+        66,
+        0.9449955327483907,
+        1.0
+      ]
+    }
+  }
+}
