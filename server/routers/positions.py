@@ -25,14 +25,21 @@ router = APIRouter(prefix="/api/positions", tags=["positions"])
 
 
 def _today() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
+
+
+def _is_live(as_of: str) -> bool:
+    from argos.market_calendar import is_live_as_of
+    return is_live_as_of(as_of)
 
 
 def _atr_at(ticker: str, as_of: str) -> Optional[float]:
     from argos.data.ohlcv_loader import load_ohlcv
     from argos.positions.marking import atr_from_bars
     try:
-        w = load_ohlcv(ticker, as_of, lookback_days=90, allow_today=as_of >= _today())
+        w = load_ohlcv(ticker, as_of, lookback_days=90, allow_today=_is_live(as_of))
         return atr_from_bars(w["ohlcv"])
     except Exception:  # noqa: BLE001
         return None

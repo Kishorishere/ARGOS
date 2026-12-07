@@ -35,6 +35,9 @@ def check(ticker: str, as_of: str) -> list[Trigger]:
     items = resp.get("items") or []
     if not items:
         return []
+    # Only headlines that actually name the company (drops tagged round-ups).
+    from argos.data.news import relevant_items
+    items = relevant_items(items, ticker)
 
     # Window is relative to the decision date, not wall-clock, so historical
     # as_of checks look at the 24h before that day's close.

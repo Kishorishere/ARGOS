@@ -22,7 +22,7 @@ without look-ahead.
 from __future__ import annotations
 
 import time
-from datetime import datetime
+
 from typing import Any, Optional
 
 import numpy as np
@@ -118,11 +118,12 @@ def _reasons(row: pd.Series) -> list[str]:
 def current_regime(as_of: Optional[str] = None, force: bool = False) -> dict[str, Any]:
     """Regime payload for the header strip / brief / plan card (30-min cache)."""
     from argos.data.ohlcv_loader import load_many
-    as_of = as_of or datetime.now().strftime("%Y-%m-%d")
+    from argos.market_calendar import is_live_as_of, live_as_of
+    as_of = as_of or live_as_of()
     hit = _CACHE.get(as_of)
     if hit and not force and time.time() - hit[0] < CACHE_TTL_S:
         return hit[1]
-    live = as_of >= datetime.now().strftime("%Y-%m-%d")
+    live = is_live_as_of(as_of)
     wins = load_many(list(ALL), as_of, lookback_days=500, allow_today=live)
     frames = {}
     for t, w in wins.items():

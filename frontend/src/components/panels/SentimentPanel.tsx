@@ -17,20 +17,50 @@ interface Props {
    wired" message (matched by the server response's `error` field). */
 export default function SentimentPanel({ ticker, latestJournal, onInspect }: Props) {
   const [news, setNews] = useState<NewsResponse | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [tick, setTick] = useState(0);
 
+  // Load on ticker change; refetch every 5 min while mounted (the server
+  // cache TTL is also 5 min, so this never bypasses it).
   useEffect(() => {
     let alive = true;
     setNews(null);
-    api
-      .news(ticker, { days: 7, limit: 8 })
-      .then((n) => alive && setNews(n))
-      .catch(() => {
-        if (alive) setNews({ ticker, from: "", to: "", items: [], error: "fetch_failed" });
-      });
+    const load = () =>
+      api
+        .news(ticker, { days: 7, limit: 8 })
+        .then((n) => alive && setNews(n))
+        .catch(() => {
+          if (alive) setNews({ ticker, from: "", to: "", items: [], error: "fetch_failed" });
+        });
+    load();
+    const id = window.setInterval(load, 5 * 60 * 1000);
     return () => {
       alive = false;
+      window.clearInterval(id);
     };
   }, [ticker]);
+
+  // Re-render the "fetched N min ago" label once a minute.
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 60 * 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const refresh = () => {
+    setRefreshing(true);
+    api
+      .news(ticker, { days: 7, limit: 8, fresh: true })
+      .then((n) => setNews(n))
+      .catch(() => undefined)
+      .finally(() => setRefreshing(false));
+  };
+
+  const ageLabel = (() => {
+    void tick;
+    if (!news?.fetched_at) return null;
+    const mins = Math.max(0, Math.round((Date.now() - Date.parse(news.fetched_at)) / 60000));
+    return mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+  })();
 
   const raw =
     !news ? (
@@ -45,7 +75,17 @@ export default function SentimentPanel({ ticker, latestJournal, onInspect }: Pro
           <span>{news.items.length} items</span>
           <span>·</span>
           <span>{news.from} → {news.to}</span>
-          {news.cached && <Chip tone="neutral">cached</Chip>}
+          {ageLabel && <span title={news.fetched_at}>fetched {ageLabel}</span>}
+          {news.live && <Chip tone="neutral">live</Chip>}
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            className="ml-auto normal-case tracking-normal text-dim hover:text-ink disabled:opacity-50"
+            title="Fetch the latest headlines now (bypasses the 5-minute cache)"
+          >
+            {refreshing ? "refreshing…" : "↻ refresh"}
+          </button>
         </div>
         <ul className="space-y-0.5">
           {news.items.slice(0, 6).map((it, i) => (

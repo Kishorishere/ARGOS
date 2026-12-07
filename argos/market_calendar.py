@@ -85,6 +85,44 @@ def session_date(now: datetime | None = None) -> date:
     return d if is_session(d) else prev_session(d)
 
 
+def live_session(now: datetime | None = None) -> date:
+    """The NY session a *live* run should be stamped with: today's NY date
+    once the regular session has opened (intraday or after close), else the
+    last completed session (pre-open, weekends, holidays).
+
+    Use this — never the machine's local date — for live `as_of`. From Nepal
+    (UTC+5:45) the local date runs a day ahead of New York from 00:00 to
+    ~09:45 NPT, which used to stamp live decisions with tomorrow's date."""
+    now = (now or now_ny()).astimezone(NY)
+    d = now.date()
+    if is_session(d) and now.time() >= OPEN_T:
+        return d
+    return last_completed_session(now)
+
+
+def is_live(as_of: date | datetime | str, now: datetime | None = None) -> bool:
+    """True when `as_of` is the current live session (or later) — i.e. a
+    live run that may read today's partial bar and fresh news."""
+    return _d(as_of) >= live_session(now)
+
+
+def live_as_of(market: str = "nasdaq") -> str:
+    """Default `as_of` (YYYY-MM-DD) for a live run. US markets → the NY live
+    session; NEPSE trades on Nepal time, so the local date is correct there."""
+    if (market or "nasdaq").lower() == "nepse":
+        return datetime.now().strftime("%Y-%m-%d")
+    return live_session().isoformat()
+
+
+def is_live_as_of(as_of: str | date | None, market: str = "nasdaq") -> bool:
+    """Whether a run dated `as_of` is live (may read today's partial bar)."""
+    if not as_of:
+        return True
+    if (market or "nasdaq").lower() == "nepse":
+        return _d(as_of) >= datetime.now().date()
+    return is_live(as_of)
+
+
 def is_open(now: datetime | None = None) -> bool:
     now = (now or now_ny()).astimezone(NY)
     return is_session(now.date()) and OPEN_T <= now.time() < CLOSE_T
@@ -126,5 +164,6 @@ def et_to_local(hhmm: str, on: date | None = None) -> datetime:
 
 
 __all__ = ["NY", "NYSE_HOLIDAYS", "now_ny", "is_session", "next_session",
-           "prev_session", "last_completed_session", "session_date", "is_open",
+           "prev_session", "last_completed_session", "session_date", "live_session",
+           "is_live", "live_as_of", "is_live_as_of", "is_open",
            "next_open", "add_sessions", "sessions_between", "et_to_local"]

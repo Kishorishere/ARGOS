@@ -36,7 +36,9 @@ EARN_TTL_S = 12 * 3600
 
 
 def _today() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
 
 
 def watchlist() -> list[str]:

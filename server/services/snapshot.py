@@ -26,7 +26,14 @@ logger = logging.getLogger(__name__)
 
 
 def _today_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
+
+
+def _is_live(as_of: str) -> bool:
+    from argos.market_calendar import is_live_as_of
+    return is_live_as_of(as_of)
 
 
 # ── Price ───────────────────────────────────────────────────────────────────
@@ -234,7 +241,7 @@ def build_snapshot(ticker: str, as_of: str | None = None) -> dict:
     """
     ticker = ticker.upper()
     as_of = as_of or _today_iso()
-    live = (as_of == _today_iso())
+    live = _is_live(as_of)
 
     t0 = time.time()
     price = _price_block(ticker, as_of, live)

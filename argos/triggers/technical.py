@@ -34,9 +34,9 @@ def _load_closes(ticker: str, as_of: str, lookback_days: int = 365) -> list[dict
     the pipeline so backtesting and live modes stay consistent."""
     try:
         from argos.data.ohlcv_loader import load_ohlcv
-        from datetime import datetime
-        today = datetime.now().strftime("%Y-%m-%d")
-        allow_today = as_of == today
+        from argos.market_calendar import is_live_as_of
+        # NY live session, not the local (Nepal) date — see market_calendar.live_session
+        allow_today = is_live_as_of(as_of)
         window = load_ohlcv(ticker, as_of, lookback_days=lookback_days, allow_today=allow_today)
         return window.get("ohlcv") or None
     except Exception as e:  # noqa: BLE001

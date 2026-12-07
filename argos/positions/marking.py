@@ -67,7 +67,9 @@ def _splits_after(ticker: str, after: str) -> list[tuple[str, float]]:
 
 
 def _today() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
 
 
 def mark_one(p: Position, bars: list[dict], settings: Settings) -> tuple[dict, dict]:

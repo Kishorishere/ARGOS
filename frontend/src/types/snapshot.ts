@@ -388,5 +388,11 @@ export interface NewsResponse {
   to: string;
   items: NewsItem[];
   cached?: boolean;
+  /** true when the window runs to "now" (current NY session) */
+  live?: boolean;
+  /** when the headlines were fetched from Finnhub (ISO, UTC) */
+  fetched_at?: string;
+  /** seconds since fetched_at at response time */
+  age_s?: number;
   error?: string;
 }

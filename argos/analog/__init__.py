@@ -151,7 +151,8 @@ def find_analogs(ticker: str, as_of: Optional[str] = None, k: int = 30,
                  history: Optional[pd.DataFrame] = None) -> dict[str, Any]:
     """Return the analog payload (see module docstring). `history` lets
     callers/tests inject a price frame instead of downloading."""
-    as_of = as_of or datetime.now().strftime("%Y-%m-%d")
+    from argos.market_calendar import live_as_of
+    as_of = as_of or live_as_of()
     df = history if history is not None else _history(ticker, as_of)
     df = df[df.index <= pd.Timestamp(as_of)]
     if len(df) < 300:

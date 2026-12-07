@@ -114,6 +114,19 @@ def check_before_call(agent: str) -> None:
                 f"per-decision token cap reached ({spent}/{cap}) — refusing {agent} call")
 
 
+def preflight(what: str = "committee run") -> dict:
+    """Refuse to START a multi-call run that the remaining daily budget can't
+    cover. Mid-run enforcement (check_before_call) stops a run half-way and
+    throws away the tokens already spent; checking up front wastes nothing.
+    Returns {"estimate_tokens", "remaining_tokens"}; raises BudgetExceeded."""
+    est = estimate_decision_tokens()["estimate_tokens"]
+    rem = remaining_today()
+    if not _disabled() and rem is not None and rem < est:
+        raise BudgetExceeded(f"{what} needs ~{est} tokens, only {rem} left today "
+                             f"(DAILY_TOKEN_BUDGET={daily_budget()})")
+    return {"estimate_tokens": est, "remaining_tokens": rem}
+
+
 def estimate_decision_tokens(lookback_days: int = 14) -> dict:
     """Median tokens of recent convened decisions (from the spend logs,
     grouped by decision via the journals is overkill — we use recent live

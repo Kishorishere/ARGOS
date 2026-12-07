@@ -34,7 +34,9 @@ _cache: dict[tuple[str, str], tuple[float, list[dict]]] = {}
 
 
 def _today_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
 
 
 _refreshing: set[tuple[str, str]] = set()

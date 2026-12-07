@@ -10,8 +10,6 @@ served by /api/runs/{id}/stream — the analyze endpoint reuses the same hub.
 """
 from __future__ import annotations
 
-from datetime import datetime
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -20,8 +18,15 @@ from server.services.runner import start_run
 router = APIRouter(prefix="/api/analyze", tags=["analyze"])
 
 
-def _today_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+def _today_iso(market: str = "nasdaq") -> str:
+    """Live as_of: the NY session for US tickers (not the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of(market)
+
+
+def _is_live(as_of: str, market: str) -> bool:
+    from argos.market_calendar import is_live_as_of
+    return is_live_as_of(as_of, market)
 
 
 class AnalyzeRequest(BaseModel):
@@ -55,7 +60,7 @@ def start_analyze(ticker: str, req: AnalyzeRequest | None = None) -> dict:
     if not ticker.strip():
         raise HTTPException(status_code=400, detail="ticker required")
     req = req or AnalyzeRequest()
-    as_of = req.as_of or _today_iso()
+    as_of = req.as_of or _today_iso(req.market)
 
     from argos.budget import estimate_decision_tokens, remaining_today
     remaining = remaining_today()
@@ -73,7 +78,7 @@ def start_analyze(ticker: str, req: AnalyzeRequest | None = None) -> dict:
             "date": as_of,
             "max_debate_rounds": req.max_debate_rounds,
             "persist": req.persist,
-            "live": as_of == _today_iso(),
+            "live": _is_live(as_of, req.market),
             "holding_mode": req.holding_mode or "entry",
             "horizon_days": req.horizon_days,
             "force": req.force,
@@ -84,6 +89,6 @@ def start_analyze(ticker: str, req: AnalyzeRequest | None = None) -> dict:
         "run_id": run_id,
         "ticker": ticker.upper(),
         "as_of": as_of,
-        "live": as_of == _today_iso(),
+        "live": _is_live(as_of, req.market),
         "stream_url": f"/api/runs/{run_id}/stream",
     }

@@ -31,7 +31,9 @@ EDGE_NOTE = ("This plan is risk management, not a forecast: it sizes the trade s
 
 
 def _today() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
 
 
 def next_earnings_date(ticker: str, as_of: str) -> Optional[str]:

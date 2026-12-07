@@ -238,10 +238,11 @@ export const api = {
   ownership: (ticker: string, limit = 10) =>
     get<OwnershipResponse>(`/api/ownership/${encodeURIComponent(ticker)}?limit=${limit}`),
 
-  news: (ticker: string, opts: { days?: number; limit?: number } = {}) => {
+  news: (ticker: string, opts: { days?: number; limit?: number; fresh?: boolean } = {}) => {
     const params = new URLSearchParams();
     if (opts.days) params.set("days", String(opts.days));
     if (opts.limit) params.set("limit", String(opts.limit));
+    if (opts.fresh) params.set("fresh", "1");
     const q = params.toString();
     return get<NewsResponse>(`/api/news/${encodeURIComponent(ticker)}${q ? `?${q}` : ""}`);
   },

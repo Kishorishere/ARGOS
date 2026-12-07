@@ -9,8 +9,17 @@ The `category` field is a plain string Finnhub assigns ("company news",
 "press release", …). We expose it as-is and let the Sentiment analyst
 (and the news trigger) decide what's material.
 
-Short-lived in-memory + disk cache (5 min) keeps panel refresh snappy
-without burning the free quota on quick ticker-to-ticker navigation.
+Disk cache: a live window is reused for 5 min (snappy panel refresh, free
+quota preserved). A window is only treated as *final* (cached forever) when
+the file was written after that window had fully closed — otherwise a
+snapshot taken mid-day would be served for the rest of time. `fresh=True`
+bypasses the cache. Responses carry `fetched_at` / `age_s` so the UI can say
+how old the headlines are.
+
+Live vs backtest: for a live `as_of` (the current NY session, see
+argos.market_calendar.is_live) the window runs to *now* — no end-of-day
+cut-off — so evening headlines after 19:00 NY (00:00 UTC) are kept.
+Historical `as_of` keeps the strict end-of-day cut-off (no look-ahead).
 """
 from __future__ import annotations
 
@@ -19,7 +28,7 @@ import logging
 import os
 import time
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -61,14 +70,32 @@ def _cache_path(ticker: str, from_: str, to: str) -> Path:
     return CACHE_DIR / f"{ticker.upper()}_{from_}_{to}.json"
 
 
-def _read_cache(path: Path, ttl_s: Optional[float] = CACHE_TTL_S) -> list[dict] | None:
-    """`ttl_s=None` → never expires (closed historical windows)."""
+def _window_closed_epoch(to: str) -> float:
+    """Epoch after which a window ending on `to` can no longer change:
+    end of that UTC day plus a 6 h grace for late-stamped items."""
+    end = datetime.strptime(to, "%Y-%m-%d") + timedelta(days=1, hours=6)
+    return end.replace(tzinfo=timezone.utc).timestamp()
+
+
+def _read_cache(path: Path, ttl_s: Optional[float] = CACHE_TTL_S,
+                to: Optional[str] = None) -> tuple[list[dict], float] | None:
+    """Return (items, mtime) or None.
+
+    `ttl_s=None` means "final if complete": the file is reused forever only
+    when it was written after the window closed (`to`); a file written while
+    the window was still open falls back to the live TTL and gets refreshed.
+    """
     if not path.exists():
         return None
     try:
-        if ttl_s is not None and time.time() - path.stat().st_mtime > ttl_s:
+        mtime = path.stat().st_mtime
+        if ttl_s is None:
+            final = to is not None and mtime >= _window_closed_epoch(to)
+            if not final and time.time() - mtime > CACHE_TTL_S:
+                return None
+        elif time.time() - mtime > ttl_s:
             return None
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8")), mtime
     except Exception:  # noqa: BLE001
         return None
 
@@ -90,8 +117,18 @@ def _parse_as_of(as_of: Optional[str]):
         return None
 
 
+def _is_live(as_of: Optional[str]) -> bool:
+    if not as_of:
+        return True
+    try:
+        from argos.market_calendar import is_live
+        return is_live(str(as_of)[:10])
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def recent_news(ticker: str, days: int = 7, limit: int = 20,
-                as_of: Optional[str] = None) -> dict:
+                as_of: Optional[str] = None, fresh: bool = False) -> dict:
     """Return a dict `{ticker, from, to, items, error?}`.
 
     `as_of` (YYYY-MM-DD) pins the window to `[as_of - days, as_of]` so a
@@ -104,12 +141,14 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20,
     """
     key = os.environ.get("FINNHUB_API_KEY")
     today = datetime.utcnow().date()
-    end = _parse_as_of(as_of) or today
-    if end > today:
-        end = today
-    from_ = (end - timedelta(days=max(1, days))).isoformat()
+    live = _is_live(as_of)
+    anchor = _parse_as_of(as_of) or today
+    # Live: run the window to now (UTC today can be a day past the NY date
+    # in the evening). Historical: end on the as_of day.
+    end = today if live else min(anchor, today)
+    from_ = (min(anchor, end) - timedelta(days=max(1, days))).isoformat()
     to = end.isoformat()
-    historical = end < today
+    historical = (not live) and end < today
 
     if not key:
         return {"ticker": ticker.upper(), "from": from_, "to": to,
@@ -118,10 +157,13 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20,
     path = _cache_path(ticker, from_, to)
     # A closed historical window never changes → cache it forever. Live
     # windows use the short TTL.
-    cache = _read_cache(path, ttl_s=None if historical else CACHE_TTL_S)
+    cache = None if fresh else _read_cache(path, ttl_s=None if historical else CACHE_TTL_S, to=to)
     if cache is not None:
+        items_c, mtime = cache
         return {"ticker": ticker.upper(), "from": from_, "to": to,
-                "items": cache[:limit], "cached": True}
+                "items": items_c[:limit], "cached": True, "live": live,
+                "fetched_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds"),
+                "age_s": int(time.time() - mtime)}
 
     try:
         r = requests.get(FINNHUB_URL, params={
@@ -137,8 +179,9 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20,
         return {"ticker": ticker.upper(), "from": from_, "to": to,
                 "items": [], "error": "finnhub_bad_response"}
 
-    # Anything stamped after the end of the as_of day is look-ahead → drop.
-    cutoff = f"{to}T23:59:59Z"
+    # Historical: anything stamped after the end of the as_of day is
+    # look-ahead → drop. Live: keep everything up to now.
+    cutoff = "9999-12-31T23:59:59Z" if live else f"{to}T23:59:59Z"
     items: list[dict] = []
     for d in data:
         if not isinstance(d, dict):
@@ -167,7 +210,54 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20,
     items.sort(key=lambda x: x.get("datetime") or "", reverse=True)
     _write_cache(path, items)
     return {"ticker": ticker.upper(), "from": from_, "to": to,
-            "items": items[:limit], "cached": False}
+            "items": items[:limit], "cached": False, "live": live,
+            "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "age_s": 0}
+
+
+def _name_tokens(ticker: str, name: Optional[str]) -> list[str]:
+    toks = [ticker.upper()]
+    if name:
+        toks.append(name.lower())
+        first = name.split()[0]
+        if len(first) >= 4:                    # "Coca-Cola", "Oracle", "NVIDIA"
+            toks.append(first.lower())
+    return toks
+
+
+def is_relevant(item: dict, ticker: str, name: Optional[str] = None) -> bool:
+    """Does the headline/summary actually concern this company? Finnhub's
+    company-news returns market round-ups that merely *tag* the ticker
+    ("Qualcomm downgraded, Rivian upgraded: …" tagged KO). Matching the
+    ticker (whole word, case-sensitive) or the company's short name keeps
+    those out of triggers and out of the Sentiment prompt (fewer tokens)."""
+    import re
+    text = f"{item.get('headline') or ''} {item.get('summary') or ''}"
+    low = text.lower()
+    for i, tok in enumerate(_name_tokens(ticker, name)):
+        if i == 0:
+            if re.search(rf"(?<![A-Za-z]){re.escape(tok)}(?![A-Za-z])", text):
+                return True
+        elif tok in low:
+            return True
+    return False
+
+
+def relevant_items(items: list[dict], ticker: str, name: Optional[str] = None,
+                   lookup_name: bool = True) -> list[dict]:
+    """Annotate each item with `relevant` and return only the relevant ones."""
+    if name is None and lookup_name:
+        try:
+            from argos.positions.sectors import company_name
+            name = company_name(ticker)
+        except Exception:  # noqa: BLE001
+            name = None
+    out = []
+    for it in items:
+        it["relevant"] = is_relevant(it, ticker, name)
+        if it["relevant"]:
+            out.append(it)
+    return out
 
 
 def is_material(item: dict) -> bool:
@@ -180,4 +270,5 @@ def is_material(item: dict) -> bool:
     return False
 
 
-__all__ = ["NewsItem", "MATERIAL_CATEGORIES", "recent_news", "is_material"]
+__all__ = ["NewsItem", "MATERIAL_CATEGORIES", "recent_news", "is_material",
+           "is_relevant", "relevant_items"]

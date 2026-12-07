@@ -16,7 +16,14 @@ router = APIRouter(prefix="/api/ohlcv", tags=["ohlcv"])
 
 
 def _today_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
+
+
+def _is_live(as_of: str) -> bool:
+    from argos.market_calendar import is_live_as_of
+    return is_live_as_of(as_of)
 
 
 @router.get("/{ticker}")
@@ -26,7 +33,7 @@ def ohlcv(
     lookback_days: int = Query(180, ge=5, le=1825),
 ) -> dict:
     as_of = as_of or _today_iso()
-    live = as_of == _today_iso()
+    live = _is_live(as_of)
     try:
         from argos.data.ohlcv_loader import load_ohlcv
         window = load_ohlcv(ticker.upper(), as_of,

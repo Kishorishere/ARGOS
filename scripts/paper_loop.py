@@ -36,6 +36,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+# Windows consoles default to cp1252, which cannot print "──" / "—" and made
+# every log line raise UnicodeEncodeError. Force UTF-8 (replace on failure).
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 from dotenv import load_dotenv  # noqa: E402
 load_dotenv(REPO_ROOT / ".env", override=True)
 
@@ -128,7 +136,9 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _today_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    """Live as_of = the NY session (never the local Nepal date)."""
+    from argos.market_calendar import live_as_of
+    return live_as_of()
 
 
 def _universe(args: argparse.Namespace) -> list[str]:
@@ -156,7 +166,8 @@ def _fire_committee(market: str, ticker: str, as_of: str, triggers: list[Trigger
         return None
 
     try:
-        window = load_ohlcv(ticker, as_of, allow_today=True)
+        from argos.market_calendar import is_live_as_of
+        window = load_ohlcv(ticker, as_of, allow_today=is_live_as_of(as_of, market))
     except Exception as e:  # noqa: BLE001
         logger.error("paper: OHLCV load failed for %s: %s", ticker, e)
         return None
@@ -195,6 +206,10 @@ def _fire_committee(market: str, ticker: str, as_of: str, triggers: list[Trigger
 
 def _scan_once(args: argparse.Namespace, pf: dict) -> None:
     as_of = _today_iso()
+    from argos.market_calendar import is_session, now_ny
+    if args.market == "nasdaq" and not args.force and not is_session(now_ny().date()):
+        logger.info("── not an NYSE session — skipping (use --force)")
+        return
     tickers = _universe(args)
     if not tickers:
         logger.warning("empty universe")
@@ -217,6 +232,12 @@ def _scan_once(args: argparse.Namespace, pf: dict) -> None:
             continue
         if not args.force and _already_journalled(args.market, ticker, as_of):
             logger.info("    (skipped: paper journal exists for %s@%s)", ticker, as_of)
+            continue
+        from argos.budget import BudgetExceeded, preflight
+        try:
+            preflight(f"paper committee on {ticker}")
+        except BudgetExceeded as e:
+            logger.info("    (skipped: %s)", e)
             continue
 
         record = _fire_committee(args.market, ticker, as_of, fires)
