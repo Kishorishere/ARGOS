@@ -97,10 +97,21 @@ def _prev_session(d: str) -> str:
 _last_call = [0.0]
 
 
-def headline_on(ticker: str, d: str, name: str | None) -> tuple[bool | None, int]:
-    """(any company-naming headline bucketed to session d, n such headlines);
-    None when the news source returned an error for that window."""
+def _pre_open(ts_iso: str, d: str) -> bool:
+    """For a headline already bucketed to session d: was it published before
+    d's 09:30 ET open (i.e. after the previous close, overnight or pre-market)?
+    Such a headline cannot be a report OF d's move."""
+    from argos.market_calendar import NY, OPEN_T
+    dt = datetime.fromisoformat(ts_iso.replace("Z", "+00:00")).astimezone(NY)
+    return not (dt.date().isoformat() == d and dt.time() >= OPEN_T)
+
+
+def headline_on(ticker: str, d: str, name: str | None) -> dict | None:
+    """Company-naming headlines bucketed to session d, counted by news
+    category / tier, overall and pre-open only. None when the news source
+    returned an error for that window."""
     from argos.data.news import recent_news, relevant_items
+    from argos.data.news_categories import categorize
     from argos.explain import _session_of
     wait = 1.05 - (time.time() - _last_call[0])
     if wait > 0:
@@ -109,11 +120,20 @@ def headline_on(ticker: str, d: str, name: str | None) -> tuple[bool | None, int
     if not resp.get("cached"):
         _last_call[0] = time.time()
     if resp.get("error"):
-        return None, 0
+        return None
     items = [it for it in relevant_items(resp.get("items") or [], ticker, name, lookup_name=False)
-             if it.get("relevant")]
-    n = sum(1 for it in items if _session_of(it.get("datetime") or "") == d)
-    return n > 0, n
+             if it.get("relevant") and _session_of(it.get("datetime") or "") == d]
+    out = {"n": len(items), "tiers": {}, "cats": {}, "pre_tiers": {}, "pre_cats": {}, "pre_event_examples": []}
+    for it in items:
+        c = categorize(it)
+        out["tiers"][c["tier"]] = out["tiers"].get(c["tier"], 0) + 1
+        out["cats"][c["category"]] = out["cats"].get(c["category"], 0) + 1
+        if _pre_open(it["datetime"], d):
+            out["pre_tiers"][c["tier"]] = out["pre_tiers"].get(c["tier"], 0) + 1
+            out["pre_cats"][c["category"]] = out["pre_cats"].get(c["category"], 0) + 1
+            if c["tier"] == "event" and len(out["pre_event_examples"]) < 3:
+                out["pre_event_examples"].append(f"[{c['category']}] {it.get('headline', '')[:110]}")
+    return out
 
 
 def run(tickers: list[str], as_of: str, seed: int = 7) -> dict:
@@ -144,9 +164,10 @@ def run(tickers: list[str], as_of: str, seed: int = 7) -> dict:
             rows = []
             for d, own, zz in frame[["date", "own_pct", "z"]].itertuples(index=False):
                 e = d in earn or _prev_session(d) in earn
-                h, nh = (headline_on(t, d, name) if d >= recent_cut else (None, 0))
+                hn = headline_on(t, d, name) if d >= recent_cut else None
                 rows.append({"date": d, "set": label, "own_pct": round(own, 2), "z": round(zz, 2),
-                             "earnings": e, "headline": h, "n_headlines": nh})
+                             "earnings": e, "headline": None if hn is None else hn["n"] > 0,
+                             "n_headlines": 0 if hn is None else hn["n"], "news": hn})
             return rows
 
         rows = score(ev, "event") + score(ctrl, "control")
@@ -175,6 +196,74 @@ def _wilson(k: int, n: int) -> tuple[float, float]:
     return (max(0.0, c - h), min(1.0, c + h))
 
 
+def _auc(pos: list[float], neg: list[float]) -> float:
+    """P(random event-day value > random control-day value), ties count ½
+    (Mann–Whitney AUC). 0.5 = the signal does not separate the two sets."""
+    if not pos or not neg:
+        return float("nan")
+    gt = sum(1 for a in pos for b in neg if a > b)
+    eq = sum(1 for a in pos for b in neg if a == b)
+    return (gt + 0.5 * eq) / (len(pos) * len(neg))
+
+
+def _auc_ci(pos: list[float], neg: list[float], n_boot: int = 2000, seed: int = 11) -> tuple[float, float]:
+    rng = random.Random(seed)
+    vals = sorted(_auc([rng.choice(pos) for _ in pos], [rng.choice(neg) for _ in neg]) for _ in range(n_boot))
+    return vals[int(0.025 * n_boot)], vals[int(0.975 * n_boot) - 1]
+
+
+SIGNALS: list[tuple[str, str, bool]] = [
+    # (label, how to read the row's news dict, earnings days excluded?)
+    ("all company headlines", "n", False),
+    ("event-tier headlines", "tiers.event", False),
+    ("noise-tier headlines (commentary, flows, other)", "tiers.noise", False),
+    ("reaction headlines (validity check: should separate)", "tiers.reaction", False),
+    ("pre-open headlines, any", "pre_n", False),
+    ("pre-open event-tier headlines", "pre_tiers.event", False),
+    ("pre-open event-tier, earnings days excluded", "pre_tiers.event", True),
+]
+
+
+def _val(news: dict, key: str) -> int:
+    if key == "n":
+        return news["n"]
+    if key == "pre_n":
+        return sum(news["pre_tiers"].values())
+    a, b = key.split(".")
+    return news[a].get(b, 0)
+
+
+def news_signals(res: dict) -> dict:
+    """Pooled event-vs-control separation of each news signal (counts per day)."""
+    from argos.data.news_categories import CATEGORIES
+    rows = [r for p in res["per_ticker"].values() if not p.get("error") for r in p["days"] if r.get("news")]
+    out = {"signals": [], "categories": []}
+    for label, key, excl in SIGNALS:
+        rs = [r for r in rows if not (excl and r["earnings"])]
+        pos = [_val(r["news"], key) for r in rs if r["set"] == "event"]
+        neg = [_val(r["news"], key) for r in rs if r["set"] == "control"]
+        if not pos or not neg:
+            continue
+        lo, hi = _auc_ci(pos, neg)
+        out["signals"].append({
+            "signal": label, "n_event": len(pos), "n_control": len(neg),
+            "auc": round(_auc(pos, neg), 3), "auc_ci95": [round(lo, 3), round(hi, 3)],
+            "share_ge1_event": round(sum(v > 0 for v in pos) / len(pos), 3),
+            "share_ge1_control": round(sum(v > 0 for v in neg) / len(neg), 3),
+            "median_event": float(np.median(pos)), "median_control": float(np.median(neg))})
+    for cat in CATEGORIES:
+        for scope in ("cats", "pre_cats"):
+            pos = [r["news"][scope].get(cat, 0) for r in rows if r["set"] == "event"]
+            neg = [r["news"][scope].get(cat, 0) for r in rows if r["set"] == "control"]
+            if not pos or not neg:
+                continue
+            pe, pc = sum(v > 0 for v in pos) / len(pos), sum(v > 0 for v in neg) / len(neg)
+            out["categories"].append({"category": cat, "window": "pre-open" if scope == "pre_cats" else "session",
+                                      "share_event": round(pe, 3), "share_control": round(pc, 3),
+                                      "lift": round(pe / pc, 2) if pc else None, "auc": round(_auc(pos, neg), 3)})
+    return out
+
+
 def summarize(res: dict) -> dict:
     table = []
     pooled: dict[str, list[dict]] = {"event": [], "control": []}
@@ -200,7 +289,7 @@ def summarize(res: dict) -> dict:
         either = [r for r in rs if r["headline"] is not None]
         k = sum(1 for r in either if r["earnings"] or r["headline"])
         pool[f"{s}_either"] = [k, len(either), *_wilson(k, len(either))]
-    return {"per_ticker": table, "pooled": pool}
+    return {"per_ticker": table, "pooled": pool, "news": news_signals(res)}
 
 
 def _f(kn: list) -> str:
@@ -235,7 +324,37 @@ def render_md(res: dict, summ: dict) -> str:
           f"- earnings: events {ci(po['event_earnings'])} · controls {ci(po['control_earnings'])}",
           f"- company headline: events {ci(po['event_headline'])} · controls {ci(po['control_headline'])}",
           f"- either (headline window only): events {ci(po['event_either'])} · controls {ci(po['control_either'])}",
-          "", "Caveats:",
+          ""]
+    ns = summ.get("news") or {}
+    if ns.get("signals"):
+        from argos.data.news_categories import RULES_VERSION
+        L += ["## Which kind of news separates unusual days from quiet ones?", "",
+              f"News categories from `argos/data/news_categories.py` (rules v{RULES_VERSION}, 0 tokens). "
+              "AUC = probability that a random unusual day has more such headlines than a random quiet day "
+              "(0.5 = no separation; 95% CI by bootstrap). Pre-open = published after the previous close and "
+              "before 09:30 ET, so it cannot be a report of that day's move.", "",
+              "| signal (headlines per day) | n event / control | AUC [95% CI] | days with ≥1: event / control | median: event / control |",
+              "|---|---|---|---|---|"]
+        for s in ns["signals"]:
+            L.append(f"| {s['signal']} | {s['n_event']} / {s['n_control']} | **{s['auc']:.2f}** "
+                     f"[{s['auc_ci95'][0]:.2f}, {s['auc_ci95'][1]:.2f}] | {s['share_ge1_event']:.0%} / "
+                     f"{s['share_ge1_control']:.0%} | {s['median_event']:g} / {s['median_control']:g} |")
+        L += ["", "Per category (share of days with ≥1 such headline):", "",
+              "| category | session: event / control (lift) | pre-open: event / control (lift) |", "|---|---|---|"]
+        by = {}
+        for c in ns["categories"]:
+            by.setdefault(c["category"], {})[c["window"]] = c
+        for cat, w in by.items():
+            def cell(x):
+                if not x:
+                    return "—"
+                lift = f"{x['lift']:.1f}×" if x["lift"] is not None else "∞"
+                return f"{x['share_event']:.0%} / {x['share_control']:.0%} ({lift})"
+            L.append(f"| {cat} | {cell(w.get('session'))} | {cell(w.get('pre-open'))} |")
+        L.append("")
+    L += ["Caveats:",
+          "- News categories are keyword rules, not ground truth; agreement with human labels is measured "
+          "separately (scripts/news_label_agreement.py).",
           "- Headline coverage uses only the last ~230 sessions (Finnhub free-tier history); earnings use the full period.",
           "- A same-session headline can be a report *of* the move (\"shares fall 6%\") rather than its cause, so "
           "headline rates are an upper bound on explained moves.",
