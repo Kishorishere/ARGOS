@@ -11,6 +11,20 @@ Architecture:
 - Bull argues BUY if evidence supports it, Bear argues SELL if evidence supports it
 - Neither is forced into a predetermined position — confidence reflects evidence strength
 - After both speak, a structured debate_transcript is logged for audit
+
+Protocol switches (replay experiments, scripts/replay_debate.py). Defaults
+reproduce the original prompts byte-for-byte (tests/test_debate_protocol.py):
+  DEBATE_PROMPT_SET=legacy|symmetric
+      legacy     the original bull/bear prompts (bull-first only)
+      symmetric  one template for both sides (prompts/advocate_symmetric.md);
+                 user messages are mirror images and the opponent's argument
+                 is rendered as labelled text instead of a dict repr
+  DEBATE_FIRST_SPEAKER=bull|bear   who opens each round (bear needs symmetric;
+                 the live graph wires bull first, so bear-first is replay-only)
+  DEBATE_SHOW_OPPONENT_CONFIDENCE=1|0   whether a debater sees the number the
+                 other side attached to its argument
+  ENTITY_MASK=1  ticker / company / CEO names and calendar dates masked in
+                 every debater prompt (argos/entity_mask.py; partial mask)
 """
 
 from __future__ import annotations
@@ -27,6 +41,36 @@ logger = logging.getLogger(__name__)
 
 BULL_PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "bull_advocate.md"
 BEAR_PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "bear_advocate.md"
+SYMMETRIC_PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "advocate_symmetric.md"
+
+SIDES = ("bull", "bear")
+_ACTION = {"bull": "buy", "bear": "sell"}
+
+
+def _flag(name: str, default: str) -> bool:
+    import os
+    return os.environ.get(name, default).strip().lower() not in ("0", "false", "no", "off", "")
+
+
+def protocol() -> dict:
+    """The debate protocol in force (journalled by the replay harness)."""
+    import os
+    prompt_set = os.environ.get("DEBATE_PROMPT_SET", "legacy").strip().lower()
+    first = os.environ.get("DEBATE_FIRST_SPEAKER", "bull").strip().lower()
+    if prompt_set not in ("legacy", "symmetric"):
+        raise ValueError(f"DEBATE_PROMPT_SET={prompt_set!r} — use legacy or symmetric")
+    if first not in SIDES:
+        raise ValueError(f"DEBATE_FIRST_SPEAKER={first!r} — use bull or bear")
+    if first == "bear" and prompt_set == "legacy":
+        raise ValueError("DEBATE_FIRST_SPEAKER=bear needs DEBATE_PROMPT_SET=symmetric: "
+                         "the legacy prompts tell the bear it has already seen the bull's argument")
+    return {"prompt_set": prompt_set, "first_speaker": first,
+            "show_opponent_confidence": _flag("DEBATE_SHOW_OPPONENT_CONFIDENCE", "1"),
+            "entity_mask": _flag("ENTITY_MASK", "0")}
+
+
+def _other(side: str) -> str:
+    return "bear" if side == "bull" else "bull"
 
 
 def _load_prompt(path: Path) -> str:
@@ -44,6 +88,15 @@ def _format_bear_prompt(state: FuseState) -> str:
     return _load_prompt(BEAR_PROMPT_PATH).format(
         ticker=state["ticker"],
         as_of_date=state["as_of_date"],
+    )
+
+
+def _format_symmetric_prompt(state: FuseState, side: str) -> str:
+    opp = _other(side)
+    return _load_prompt(SYMMETRIC_PROMPT_PATH).format(
+        ticker=state["ticker"], as_of_date=state["as_of_date"],
+        side=side, side_title=side.title(), opp_title=opp.title(),
+        action=_ACTION[side], action_upper=_ACTION[side].upper(), position=_ACTION[side],
     )
 
 
@@ -148,8 +201,9 @@ def _build_evidence_summary(state: FuseState) -> str:
     return "\n\n".join(parts)
 
 
-def _build_user_message(state: FuseState, analyst_summary: str, evidence_summary: str, role: str) -> str:
-    """Build the user message for the Bull Advocate.
+def _build_user_message(state: FuseState, analyst_summary: str, evidence_summary: str, role: str,
+                        show_confidence: bool = True) -> str:
+    """Build the user message for the Bull Advocate (legacy prompt set).
 
     On rounds > 1 the Bull is rebutting the previous round's Bear turn, so
     surface that specific argument in the prompt and ask for a targeted
@@ -176,8 +230,8 @@ def _build_user_message(state: FuseState, analyst_summary: str, evidence_summary
         lines += [
             "",
             f"## Bear Advocate's response in round {round_num - 1}",
-            f"Position: {prior_bear.get('position')}   "
-            f"Confidence: {prior_bear.get('confidence', 0):.2f}",
+            f"Position: {prior_bear.get('position')}"
+            + (f"   Confidence: {prior_bear.get('confidence', 0):.2f}" if show_confidence else ""),
             f"Strongest evidence: {prior_bear.get('strongest_evidence','')}",
             f"Reasoning: {prior_bear.get('reasoning','')}",
             "",
@@ -199,7 +253,8 @@ def _build_bear_user_message(
     evidence_summary: str,
     bull_argument: dict,
 ) -> str:
-    """Build the user message for the Bear Advocate, including Bull's argument."""
+    """Build the user message for the Bear Advocate, including Bull's argument
+    (legacy prompt set)."""
     ticker = state["ticker"]
     return (
         f"The Bull Advocate argued for BUYING {ticker}.\n\n"
@@ -211,152 +266,137 @@ def _build_bear_user_message(
     )
 
 
-def bull_node(state: FuseState) -> dict:
-    """Run the Bull Advocate agent."""
-    agent_name = "bull"
-    logger.info(
-        "Running %s for %s as of %s",
-        agent_name,
-        state["ticker"],
-        state["as_of_date"],
-    )
+def _render_opponent(arg: dict, show_confidence: bool) -> str:
+    """Opponent's turn as labelled text (symmetric prompt set)."""
+    lines = [f"Position: {arg.get('position')}"]
+    if show_confidence:
+        lines.append(f"Confidence: {float(arg.get('confidence') or 0):.2f}")
+    lines += [f"Strongest evidence: {arg.get('strongest_evidence', '')}",
+              f"Rebuttal: {arg.get('rebuttal_of_opposing_view', '')}",
+              f"Reasoning: {arg.get('reasoning', '')}"]
+    return "\n".join(lines)
+
+
+def _build_symmetric_user_message(state: FuseState, side: str, first: str, analyst_summary: str,
+                                  evidence_summary: str, show_confidence: bool) -> str:
+    """Mirror-image user message: identical for bull and bear up to side words."""
+    ticker, n = state["ticker"], state.get("debate_round", 1)
+    opp, Side, Opp = _other(side), side.title(), _other(side).title()
+    transcript = state.get("debate_transcript") or []
+    if side == first:
+        seen = next((t for t in reversed(transcript) if t.get("side") == opp and t.get("round") == n - 1), None)
+        order, seen_round = "You speak first in this round.", n - 1
+    else:
+        seen = next((t for t in reversed(transcript) if t.get("side") == opp and t.get("round") == n), None)
+        if seen is None:
+            raise ValueError(f"{side} speaks second in round {n} but there is no {opp} turn for round {n}")
+        order, seen_round = "You speak second in this round.", n
+    lines = [f"Round {n} of the debate for {ticker} as of {state['as_of_date']}. {order}", ""]
+    if seen:
+        lines += [f"## {Opp} Advocate's argument in round {seen_round}",
+                  _render_opponent(seen, show_confidence), ""]
+    lines += ["## Analyst Evidence", analyst_summary, "", "## Kronos Forecast Data", evidence_summary, ""]
+    if not seen:
+        lines.append(f"Based on this evidence, build the strongest case for {_ACTION[side]}ing {ticker}. "
+                     f"If the evidence does not support this position, say so with low confidence.")
+    elif side == first:
+        lines.append(f"Rebut the {Opp}'s specific points and either restate or update the {side} case. "
+                     f"Do NOT reopen the debate from scratch — target the {Opp}'s actual claims.")
+    else:
+        lines.append(f"Rebut the {Opp}'s specific claims and build the case for {_ACTION[side]}ing {ticker}. "
+                     f"If the {Opp}'s evidence is strong, acknowledge it, and concede with low confidence "
+                     f"if the {side} case is weaker.")
+    return "\n".join(lines)
+
+
+def build_turn_messages(state: FuseState, side: str) -> tuple[str, str]:
+    """(system, user) for one debater turn under the protocol in force."""
+    proto = protocol()
+    first = proto["first_speaker"]
+    show = proto["show_opponent_confidence"]
+    analyst_summary = _build_analyst_summary(state)
+    evidence_summary = _build_evidence_summary(state)
+    if proto["prompt_set"] == "legacy":
+        if side == "bull":
+            system = _format_bull_prompt(state)
+            user = _build_user_message(state, analyst_summary, evidence_summary, "buy", show_confidence=show)
+        else:
+            bull_argument = state.get("bull_argument")
+            if not show:
+                bull_argument = {k: v for k, v in bull_argument.items() if k != "confidence"}
+            system = _format_bear_prompt(state)
+            user = _build_bear_user_message(state, analyst_summary, evidence_summary, bull_argument)
+    else:
+        system = _format_symmetric_prompt(state, side)
+        user = _build_symmetric_user_message(state, side, first, analyst_summary, evidence_summary, show)
+    if proto["entity_mask"]:
+        from argos.entity_mask import aliases_for, mask_text
+        names = aliases_for(state["ticker"])
+        system = mask_text(system, state["ticker"], state["as_of_date"], names)
+        user = mask_text(user, state["ticker"], state["as_of_date"], names)
+    return system, user
+
+
+def debate_turn(state: FuseState, side: str) -> dict:
+    """One debater turn. The second speaker of a round advances debate_round
+    (also on error, so a failure never loops)."""
+    agent_name = side
+    logger.info("Running %s for %s as of %s", agent_name, state["ticker"], state["as_of_date"])
+    proto = protocol()
+    second = _other(proto["first_speaker"])
+    advance = {"debate_round": state.get("debate_round", 1) + 1} if side == second else {}
+
+    if side == second:
+        opener_arg = state.get(f"{_other(side)}_argument")
+        if not opener_arg:
+            error_msg = f"{agent_name} node skipped — no {_other(side)}_argument in state"
+            logger.warning(error_msg)
+            # advance anyway: a skipped second speaker must not loop the round
+            return {f"{side}_argument": None, "errors": [error_msg], **advance}
 
     try:
         llm = get_llm(agent_name)
         structured_llm = llm.with_structured_output(DebateArgument)
-        system_prompt = _format_bull_prompt(state)
-
-        analyst_summary = _build_analyst_summary(state)
-        evidence_summary = _build_evidence_summary(state)
-        user_message = _build_user_message(state, analyst_summary, evidence_summary, "buy")
+        system_prompt, user_message = build_turn_messages(state, side)
 
         result: DebateArgument = structured_llm.invoke([
             ("system", system_prompt),
             ("user", user_message),
         ])
 
-        bull_dict = result.model_dump()
-        logger.info(
-            "%s position: %s (confidence: %.2f)",
-            agent_name,
-            bull_dict["position"],
-            bull_dict["confidence"],
-        )
+        arg = result.model_dump()
+        logger.info("%s position: %s (confidence: %.2f)", agent_name, arg["position"], arg["confidence"])
 
-        # Build debate transcript entry
         transcript_entry = {
             "round": state.get("debate_round", 1),
-            "side": "bull",
-            "position": bull_dict["position"],
-            "confidence": bull_dict["confidence"],
-            "strongest_evidence": bull_dict["strongest_evidence"],
-            "rebuttal_of_opposing_view": bull_dict["rebuttal_of_opposing_view"],
-            "reasoning": bull_dict["reasoning"],
-            "evidence_summary": bull_dict.get("evidence_summary", ""),
+            "side": side,
+            "position": arg["position"],
+            "confidence": arg["confidence"],
+            "strongest_evidence": arg["strongest_evidence"],
+            "rebuttal_of_opposing_view": arg["rebuttal_of_opposing_view"],
+            "reasoning": arg["reasoning"],
+            "evidence_summary": arg.get("evidence_summary", ""),
         }
-
-        # Capture the prompt for audit trail
-        prompt_record = {
-            "system": system_prompt,
-            "user": user_message,
-        }
-
         existing_transcript = list(state.get("debate_transcript") or [])
         existing_prompts = dict(state.get("analyst_prompts") or {})
-
         return {
-            "bull_argument": bull_dict,
+            f"{side}_argument": arg,
             "debate_transcript": existing_transcript + [transcript_entry],
-            "analyst_prompts": {**existing_prompts, "bull": prompt_record},
+            "analyst_prompts": {**existing_prompts, side: {"system": system_prompt, "user": user_message}},
+            **advance,
         }
 
     except Exception as e:
         error_msg = f"{agent_name} node failed: {e}"
         logger.error(error_msg)
-        return {
-            "bull_argument": None,
-            "errors": [error_msg],
-        }
+        return {f"{side}_argument": None, "errors": [error_msg], **advance}
+
+
+def bull_node(state: FuseState) -> dict:
+    """Run the Bull Advocate agent (graph node; the graph wires bull first)."""
+    return debate_turn(state, "bull")
 
 
 def bear_node(state: FuseState) -> dict:
     """Run the Bear Advocate agent — rebuts Bull's specific claims."""
-    agent_name = "bear"
-    logger.info(
-        "Running %s for %s as of %s",
-        agent_name,
-        state["ticker"],
-        state["as_of_date"],
-    )
-
-    bull_argument = state.get("bull_argument")
-    if not bull_argument:
-        error_msg = f"{agent_name} node skipped — no bull_argument in state"
-        logger.warning(error_msg)
-        return {
-            "bear_argument": None,
-            "errors": [error_msg],
-        }
-
-    try:
-        llm = get_llm(agent_name)
-        structured_llm = llm.with_structured_output(DebateArgument)
-        system_prompt = _format_bear_prompt(state)
-
-        analyst_summary = _build_analyst_summary(state)
-        evidence_summary = _build_evidence_summary(state)
-        user_message = _build_bear_user_message(state, analyst_summary, evidence_summary, bull_argument)
-
-        result: DebateArgument = structured_llm.invoke([
-            ("system", system_prompt),
-            ("user", user_message),
-        ])
-
-        bear_dict = result.model_dump()
-        logger.info(
-            "%s position: %s (confidence: %.2f)",
-            agent_name,
-            bear_dict["position"],
-            bear_dict["confidence"],
-        )
-
-        # Build debate transcript entry
-        transcript_entry = {
-            "round": state.get("debate_round", 1),
-            "side": "bear",
-            "position": bear_dict["position"],
-            "confidence": bear_dict["confidence"],
-            "strongest_evidence": bear_dict["strongest_evidence"],
-            "rebuttal_of_opposing_view": bear_dict["rebuttal_of_opposing_view"],
-            "reasoning": bear_dict["reasoning"],
-            "evidence_summary": bear_dict.get("evidence_summary", ""),
-        }
-
-        # Capture the prompt for audit trail
-        prompt_record = {
-            "system": system_prompt,
-            "user": user_message,
-        }
-
-        existing_transcript = list(state.get("debate_transcript") or [])
-        existing_prompts = dict(state.get("analyst_prompts") or {})
-        current_round = state.get("debate_round", 1)
-
-        return {
-            "bear_argument": bear_dict,
-            "debate_transcript": existing_transcript + [transcript_entry],
-            "analyst_prompts": {**existing_prompts, "bear": prompt_record},
-            # Advance the round counter — the graph's should_debate_again edge
-            # will decide whether to loop back to bull or hand off to risk.
-            "debate_round": current_round + 1,
-        }
-
-    except Exception as e:
-        error_msg = f"{agent_name} node failed: {e}"
-        logger.error(error_msg)
-        return {
-            "bear_argument": None,
-            "errors": [error_msg],
-            # Still advance the round so a downstream failure doesn't infinite-loop
-            "debate_round": state.get("debate_round", 1) + 1,
-        }
+    return debate_turn(state, "bear")

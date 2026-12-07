@@ -98,6 +98,12 @@ def judge_node(state: FuseState) -> dict:
             f"Which argument is more evidence-supported? "
             f"Return your JSON verdict — 'A', 'B', or 'tie' with confidence 0..1."
         )
+        import os
+        if os.environ.get("ENTITY_MASK", "0").strip().lower() in ("1", "true", "yes", "on"):
+            from argos.entity_mask import aliases_for, mask_text
+            names = aliases_for(ticker)
+            system_prompt = mask_text(system_prompt, ticker, state["as_of_date"], names)
+            user_message = mask_text(user_message, ticker, state["as_of_date"], names)
         result: JudgeVerdict = structured.invoke([
             ("system", system_prompt), ("user", user_message),
         ])
