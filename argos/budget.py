@@ -13,8 +13,8 @@ Enforcement:
     Analyze request up front (HTTP 429) when the estimate won't fit.
 
 Env:
-  DAILY_TOKEN_BUDGET      default 200000   (0 or negative → unlimited)
-  PER_DECISION_TOKEN_CAP  default 60000    (0 or negative → unlimited)
+  DAILY_TOKEN_BUDGET      default 100000   (0 or negative → unlimited)
+  PER_DECISION_TOKEN_CAP  default 25000    (0 or negative → unlimited)
   ARGOS_SPEND_LOG_DISABLED=1               (tests)
 """
 from __future__ import annotations
@@ -28,7 +28,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SPEND_DIR = REPO_ROOT / "logs" / "token_spend"
-DEFAULT_ESTIMATE = 20_000
+# Used until ≥3 live runs exist under the current token config (see
+# model_router.TOKEN_CONFIG_VERSION). Pre-change live runs had a median of
+# ~43k; the rule-based technicals/risk arms, memo and output caps target
+# well under the 25k per-decision cap. Replace with measured medians as soon
+# as they exist (that is what estimate_decision_tokens does automatically).
+DEFAULT_ESTIMATE = 15_000
 _lock = threading.Lock()
 
 
@@ -37,11 +42,11 @@ class BudgetExceeded(RuntimeError):
 
 
 def daily_budget() -> int:
-    return int(os.environ.get("DAILY_TOKEN_BUDGET", "200000") or 0)
+    return int(os.environ.get("DAILY_TOKEN_BUDGET", "100000") or 0)
 
 
 def per_decision_cap() -> int:
-    return int(os.environ.get("PER_DECISION_TOKEN_CAP", "60000") or 0)
+    return int(os.environ.get("PER_DECISION_TOKEN_CAP", "25000") or 0)
 
 
 def _today() -> str:
@@ -132,6 +137,10 @@ def estimate_decision_tokens(lookback_days: int = 14) -> dict:
     grouped by decision via the journals is overkill — we use recent live
     journal totals when present, else a default)."""
     totals: list[int] = []
+    try:
+        from argos.model_router import TOKEN_CONFIG_VERSION as want
+    except Exception:  # noqa: BLE001
+        want = None
     live = REPO_ROOT / "logs" / "decisions" / "live"
     if live.exists():
         files = sorted(live.rglob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -139,6 +148,9 @@ def estimate_decision_tokens(lookback_days: int = 14) -> dict:
             try:
                 for line in fp.read_text(encoding="utf-8").splitlines():
                     rec = json.loads(line)
+                    ver = (((rec.get("run_config") or {}).get("token_config")) or {}).get("version")
+                    if want is not None and ver != want:
+                        continue      # made under an older (costlier) configuration
                     t = int(((rec.get("token_usage") or {}).get("totals") or {}).get("total_tokens") or 0)
                     if t > 0:
                         totals.append(t)
@@ -147,7 +159,8 @@ def estimate_decision_tokens(lookback_days: int = 14) -> dict:
             if len(totals) >= 20:
                 break
     if len(totals) >= 3:
-        return {"estimate_tokens": int(statistics.median(totals)), "basis": f"median of {len(totals)} recent live runs"}
+        return {"estimate_tokens": int(statistics.median(totals)),
+                "basis": f"median of {len(totals)} recent live runs (token config v{want})"}
     return {"estimate_tokens": DEFAULT_ESTIMATE, "basis": "default (too few recent live runs)"}
 
 

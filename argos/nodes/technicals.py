@@ -176,6 +176,26 @@ def technicals_node(state: FuseState) -> dict:
     try:
         kronos_forecast, kronos_err = _fetch_kronos_forecast(state)
 
+        # Default: deterministic synthesis of the numbers above (0 tokens).
+        # TECHNICALS_MODE=llm restores the LLM analyst (ablation arm).
+        from argos.nodes.technicals_rules import mode as _tech_mode, rule_signal
+        if _tech_mode() == "rules":
+            signal_dict = rule_signal(snapshot, confluence, kronos_forecast)
+            signal_dict["indicator_snapshot"] = snapshot_dict
+            logger.info("%s signal (rules, 0 tokens): %s (confidence: %.2f) — score %+.2f",
+                        agent_name, signal_dict["signal"], signal_dict["confidence"],
+                        signal_dict["rule_inputs"]["score"])
+            existing_prompts = dict(state.get("analyst_prompts") or {})
+            out = {
+                "technicals_signal": signal_dict,
+                "kronos_forecast": kronos_forecast,
+                "analyst_prompts": {**existing_prompts,
+                                    "technicals": {"system": "", "user": "", "skipped": "rules_mode"}},
+            }
+            if kronos_err:
+                out["errors"] = [kronos_err]
+            return out
+
         llm = get_llm(agent_name)
         structured_llm = llm.with_structured_output(AnalystSignal)
         system_prompt = _format_prompt(state)

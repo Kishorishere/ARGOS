@@ -60,9 +60,9 @@ def _offline_data(monkeypatch):
     from argos.fundamentals import us_xbrl
     from argos.nodes import pregate
 
-    def fake_news(ticker, days=7, limit=20, as_of=None):
+    def fake_news(ticker, days=7, limit=20, as_of=None, fresh=False):
         return {"ticker": ticker, "from": "2024-04-24", "to": as_of or "2024-05-01",
-                "items": [{"ticker": ticker, "headline": "Company beats estimates",
+                "items": [{"ticker": ticker, "headline": f"{ticker} beats estimates",
                            "summary": "", "source": "Test", "category": "company",
                            "url": "https://example.test/n1",
                            "datetime": "2024-04-30T12:00:00Z", "image": None,
@@ -82,6 +82,12 @@ def _offline_data(monkeypatch):
     monkeypatch.setattr(us_xbrl, "point_in_time_fundamentals", fake_fund)
     monkeypatch.setattr(pregate, "_triggers", lambda t, a, b: ([], []))
     monkeypatch.setenv("PREGATE_ENABLED", "0")
+    # These e2e tests exercise the LLM arms with canned outputs; the rule
+    # arms (defaults) are covered offline in tests/test_token_controls.py.
+    monkeypatch.setenv("TECHNICALS_MODE", "llm")
+    monkeypatch.setenv("RISK_MODE", "llm")
+    from argos.positions import sectors
+    monkeypatch.setattr(sectors, "company_name", lambda t: None)   # no yfinance lookup
 
 
 # ── Canned LLM ─────────────────────────────────────────────────────────────

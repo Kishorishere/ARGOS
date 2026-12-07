@@ -177,9 +177,10 @@ export default function CommitteeBand({
             type="button"
             onClick={launch}
             disabled={launching || running || !canLaunch || !heldKnown}
+            title={`Convenes the LLM committee${estimate ? ` (~${fmtK(estimate.estimate_tokens)} tokens)` : ""}. The "why is it moving" card above costs 0 tokens.`}
             className="border border-hairline bg-panel-2 px-3 py-1 text-[11px] tracking-widest uppercase text-ink hover:border-data/60 disabled:opacity-50"
           >
-            {launching ? "launching…" : running ? "analyzing…" : done ? "re-analyze" : "Analyze"}
+            {launching ? "launching…" : running ? "analyzing…" : done ? "re-run deep research" : "Deep research"}
           </button>
         </div>
       }
@@ -236,8 +237,8 @@ export default function CommitteeBand({
         {!runId && !shown && !launchErr && (
           <Empty>
             {held
-              ? "no committee run yet. click Analyze to ask the agents whether to stay in or exit."
-              : "no committee run yet. pick a holding horizon above, then click Analyze."}
+              ? "no committee run yet. click Deep research to ask the agents whether to stay in or exit."
+              : "no committee run yet. pick a holding horizon above, then click Deep research."}
           </Empty>
         )}
         {runId && (running || state.status === "error") && (

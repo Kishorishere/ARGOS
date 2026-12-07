@@ -66,7 +66,7 @@ def _render_technicals_signal(sig: dict) -> str:
     return "\n\n".join(parts)
 
 
-_META_KEYS = ("indicator_snapshot", "news", "data")
+_META_KEYS = ("indicator_snapshot", "news", "data", "memo", "rule_inputs")
 
 
 def _render_plain_signal(key: str, sig: dict) -> str:
@@ -90,6 +90,11 @@ def _render_plain_signal(key: str, sig: dict) -> str:
     return "\n".join(parts)
 
 
+def _compact_evidence() -> bool:
+    import os
+    return os.environ.get("DEBATE_COMPACT_EVIDENCE", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
 def _build_analyst_summary(state: FuseState) -> str:
     """Format the three analyst outputs into a readable summary for the advocates."""
     parts = []
@@ -105,7 +110,12 @@ def _build_analyst_summary(state: FuseState) -> str:
         if key == "technicals_signal":
             parts.append(f"### {name}\n{_render_technicals_signal(data)}")
         else:
-            parts.append(f"### {name}\n{data}")
+            # Compact header + the citable evidence only. This used to dump the
+            # whole dict — every headline's URL/source metadata and the EDGAR
+            # tag provenance — into BOTH advocates' prompts.
+            # DEBATE_COMPACT_EVIDENCE=0 restores the old dump (token bench arm).
+            body = _render_plain_signal(key, data) if _compact_evidence() else data
+            parts.append(f"### {name}\n{body}")
     return "\n\n".join(parts)
 
 

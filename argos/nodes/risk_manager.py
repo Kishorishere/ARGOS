@@ -4,6 +4,17 @@ Risk Manager node.
 Reviews the Bull/Bear debate, has UNCONDITIONAL VETO AUTHORITY.
 When vetoed, the graph short-circuits — Portfolio Manager is skipped and
 final_decision is set directly to HOLD.
+
+RISK_MODE (ablation arm, CLAUDE.md):
+  rules (default)  the panel's first vote comes from the deterministic trade
+                   plan (argos.plan.build_plan): veto when the plan sizes to
+                   0 shares (heat / sector / cash cap) or earnings fall inside
+                   the planned hold; max_position_size = plan notional ÷
+                   equity. 0 tokens. The other rule votes are unchanged.
+  llm              the original LLM risk review supplies that first vote.
+The veto has always been a rule-majority (the LLM was one vote of ~7), so
+the rules arm removes ~6k prompt characters per decision without changing
+who decides.
 """
 
 from __future__ import annotations
@@ -31,6 +42,41 @@ def _format_prompt(state: FuseState) -> str:
     )
 
 
+def _risk_mode() -> str:
+    import os
+    m = os.environ.get("RISK_MODE", "rules").strip().lower()
+    return m if m in ("rules", "llm") else "rules"
+
+
+def _rules_verdict(state: FuseState) -> dict:
+    """Deterministic first vote + size from the zero-LLM trade plan."""
+    from argos.plan import build_plan
+    from argos.positions.service import get_settings
+    settings = get_settings()
+    try:
+        plan = build_plan(state["ticker"], settings, as_of=state["as_of_date"])
+    except Exception as e:  # noqa: BLE001
+        return {"veto": False, "max_position_size": 0.0, "mode": "rules",
+                "reasoning": f"Rule-based risk: trade plan unavailable ({e}); no size approved.",
+                "risk_factors": ["plan_unavailable"]}
+    eq = float(settings.equity or 0.0)
+    size = min(1.0, max(0.0, float(plan.get("notional") or 0.0) / eq)) if eq else 0.0
+    high = [w for w in plan.get("warnings") or [] if w.get("severity") == "high"]
+    veto_codes = {"zero_shares", "earnings_inside_hold"}
+    veto = any(w.get("code") in veto_codes for w in high)
+    factors = [w["code"] for w in (plan.get("warnings") or [])][:3]
+    reasoning = (
+        f"Rule-based risk (no LLM): plan sizes {plan.get('shares')} shares, "
+        f"${plan.get('risk_dollars')} at risk, notional ${plan.get('notional')} "
+        f"= {size:.1%} of ${eq:,.0f} equity. "
+        + ("Vetoed: " + "; ".join(w["message"] for w in high if w.get("code") in veto_codes)
+           if veto else "No hard risk flag.")
+    )
+    return {"veto": veto, "max_position_size": 0.0 if veto else round(size, 4),
+            "reasoning": reasoning, "risk_factors": factors, "mode": "rules",
+            "plan_id": plan.get("plan_id") or plan.get("id")}
+
+
 def risk_manager_node(state: FuseState) -> dict:
     """Run the Risk Manager agent."""
     agent_name = "risk_manager"
@@ -40,6 +86,16 @@ def risk_manager_node(state: FuseState) -> dict:
         state["ticker"],
         state["as_of_date"],
     )
+
+    if _risk_mode() == "rules":
+        try:
+            verdict_dict = _rules_verdict(state)
+            return _finalize(state, verdict_dict, base_veto=bool(verdict_dict["veto"]),
+                             prompts={"system": "", "user": "", "skipped": "rules_mode"})
+        except Exception as e:  # noqa: BLE001
+            error_msg = f"{agent_name} (rules) failed: {e}"
+            logger.error(error_msg)
+            return {"risk_verdict": None, "errors": [error_msg]}
 
     try:
         llm = get_llm(agent_name)
@@ -79,46 +135,9 @@ def risk_manager_node(state: FuseState) -> dict:
         ])
 
         verdict_dict = result.model_dump()
-
-        # ── U9 + P5 + P7: augmented rule-voted veto ────────────────────
-        # Vote panel now has 6 checks: LLM, mixed-debate, vol-ambiguity,
-        # sector-cap, market-breadth, corporate-action-nearby. Threshold
-        # scales with panel size (~1/3 must veto) — corporate-action is
-        # always a HARD single-vote veto because ex-dates are certain.
-        votes = _compute_rule_votes(state, verdict_dict)
-        veto_count = sum(1 for v in votes if v["veto"])
-        veto_threshold = _threshold_for(votes)
-        corporate_action_veto = any(
-            v["name"] == "corporate_action_nearby" and v["veto"] for v in votes
-        )
-        final_veto = veto_count >= veto_threshold or corporate_action_veto
-        verdict_dict["veto"] = final_veto
-        verdict_dict["veto_votes"] = votes
-        verdict_dict["veto_count"] = veto_count
-
-        if not final_veto and result.veto:
-            # LLM said veto but rules cleared → keep LLM's max_position_size cap
-            # but allow the trade. Log the disagreement.
-            logger.info("%s: LLM voted VETO but %d/4 rule votes agreed → trade proceeds (soft-vetoed)",
-                        agent_name, veto_count)
-        if final_veto and not result.veto:
-            logger.info("%s: LLM approved but %d/4 rule votes triggered → HARD VETO",
-                        agent_name, veto_count)
-            verdict_dict["max_position_size"] = 0.0
-
-        logger.info(
-            "%s verdict: veto=%s (votes=%d/4), max_size=%.2f",
-            agent_name, verdict_dict["veto"], veto_count, verdict_dict["max_position_size"],
-        )
-
-        existing_prompts = dict(state.get("analyst_prompts") or {})
-        return {
-            "risk_verdict": verdict_dict,
-            "analyst_prompts": {
-                **existing_prompts,
-                "risk_manager": {"system": system_prompt, "user": user_message},
-            },
-        }
+        verdict_dict["mode"] = "llm"
+        return _finalize(state, verdict_dict, base_veto=bool(result.veto),
+                         prompts={"system": system_prompt, "user": user_message})
 
     except Exception as e:
         error_msg = f"{agent_name} node failed: {e}"
@@ -127,6 +146,50 @@ def risk_manager_node(state: FuseState) -> dict:
             "risk_verdict": None,
             "errors": [error_msg],
         }
+
+
+def _finalize(state: FuseState, verdict_dict: dict, base_veto: bool, prompts: dict) -> dict:
+    """Shared rule-vote panel for both modes."""
+    agent_name = "risk_manager"
+    # ── U9 + P5 + P7: augmented rule-voted veto ────────────────────
+    # Vote panel now has 6 checks: LLM, mixed-debate, vol-ambiguity,
+    # sector-cap, market-breadth, corporate-action-nearby. Threshold
+    # scales with panel size (~1/3 must veto) — corporate-action is
+    # always a HARD single-vote veto because ex-dates are certain.
+    votes = _compute_rule_votes(state, verdict_dict)
+    veto_count = sum(1 for v in votes if v["veto"])
+    veto_threshold = _threshold_for(votes)
+    corporate_action_veto = any(
+        v["name"] == "corporate_action_nearby" and v["veto"] for v in votes
+    )
+    final_veto = veto_count >= veto_threshold or corporate_action_veto
+    verdict_dict["veto"] = final_veto
+    verdict_dict["veto_votes"] = votes
+    verdict_dict["veto_count"] = veto_count
+
+    if not final_veto and base_veto:
+        # LLM said veto but rules cleared → keep LLM's max_position_size cap
+        # but allow the trade. Log the disagreement.
+        logger.info("%s: LLM voted VETO but %d/4 rule votes agreed → trade proceeds (soft-vetoed)",
+                    agent_name, veto_count)
+    if final_veto and not base_veto:
+        logger.info("%s: LLM approved but %d/4 rule votes triggered → HARD VETO",
+                    agent_name, veto_count)
+        verdict_dict["max_position_size"] = 0.0
+
+    logger.info(
+        "%s verdict: veto=%s (votes=%d/4), max_size=%.2f",
+        agent_name, verdict_dict["veto"], veto_count, verdict_dict["max_position_size"],
+    )
+
+    existing_prompts = dict(state.get("analyst_prompts") or {})
+    return {
+        "risk_verdict": verdict_dict,
+        "analyst_prompts": {
+            **existing_prompts,
+            "risk_manager": prompts,
+        },
+    }
 
 
 def _compute_rule_votes(state: FuseState, llm_verdict: dict) -> list[dict]:
@@ -138,9 +201,9 @@ def _compute_rule_votes(state: FuseState, llm_verdict: dict) -> list[dict]:
     """
     votes: list[dict] = []
 
-    # Vote 1: LLM verdict itself
+    # Vote 1: the reviewer's own verdict (LLM, or the trade plan in rules mode)
     votes.append({
-        "name": "llm",
+        "name": "llm" if llm_verdict.get("mode") != "rules" else "plan",
         "veto": bool(llm_verdict.get("veto")),
         "reason": (llm_verdict.get("reasoning") or "")[:120],
     })
@@ -160,6 +223,9 @@ def _compute_rule_votes(state: FuseState, llm_verdict: dict) -> list[dict]:
     # volatility is high AND the composite bias is small.
     ts = state.get("technicals_signal") or {}
     snap = ts.get("indicator_snapshot") or {}
+    # (defined here — vote 5 used to read `confluence` before vote 6 assigned
+    # it, raising UnboundLocalError whenever the macro regime was risk_off)
+    confluence = snap.get("confluence") or {}
     vol_regime = (snap.get("volatility") or {}).get("vol_regime")
     net_bias = abs(snap.get("net_bias_score") or 0.0)
     vol_ambiguous = (vol_regime == "high" and net_bias < 2.0)

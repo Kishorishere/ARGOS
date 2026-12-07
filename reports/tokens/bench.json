@@ -1,0 +1,108 @@
+{
+  "generated_at": "2026-12-07T05:17:52+00:00",
+  "tickers": [
+    "KO",
+    "ORCL",
+    "TSLA"
+  ],
+  "dates": [
+    "2026-10-15",
+    "2026-11-05",
+    "2026-11-20"
+  ],
+  "calibration": {
+    "chars_per_token": 3.047,
+    "n": 14,
+    "basis": "median over single-call agents in pre-change live journals"
+  },
+  "arms": {
+    "before": {
+      "TECHNICALS_MODE": "llm",
+      "RISK_MODE": "llm",
+      "SENTIMENT_RELEVANT_ONLY": "0",
+      "AGENT_MEMO": "0",
+      "DEBATE_COMPACT_EVIDENCE": "0"
+    },
+    "after": {
+      "TECHNICALS_MODE": "rules",
+      "RISK_MODE": "rules",
+      "SENTIMENT_RELEVANT_ONLY": "1",
+      "AGENT_MEMO": "0"
+    },
+    "after_repeat_live": {
+      "TECHNICALS_MODE": "rules",
+      "RISK_MODE": "rules",
+      "SENTIMENT_RELEVANT_ONLY": "1",
+      "AGENT_MEMO": "1",
+      "live": true
+    }
+  },
+  "summary": {
+    "before": {
+      "n_decisions": 9,
+      "llm_calls_mean": 8,
+      "prompt_chars_mean": 63406,
+      "input_tokens_est_mean": 20809,
+      "per_agent_input_tokens_est": {
+        "bear": 5284,
+        "bull": 4830,
+        "fundamentals": 686,
+        "judge": 775,
+        "portfolio_manager": 2862,
+        "risk_manager": 1806,
+        "sentiment": 2331,
+        "technicals": 2236
+      }
+    },
+    "after": {
+      "n_decisions": 9,
+      "llm_calls_mean": 6,
+      "prompt_chars_mean": 37032,
+      "input_tokens_est_mean": 12154,
+      "per_agent_input_tokens_est": {
+        "bear": 3353,
+        "bull": 2899,
+        "fundamentals": 686,
+        "judge": 775,
+        "portfolio_manager": 2785,
+        "sentiment": 1655
+      }
+    },
+    "after_repeat_live": {
+      "n_decisions": 9,
+      "llm_calls_mean": 4,
+      "prompt_chars_mean": 29897,
+      "input_tokens_est_mean": 9812,
+      "per_agent_input_tokens_est": {
+        "bear": 3353,
+        "bull": 2899,
+        "judge": 775,
+        "portfolio_manager": 2785
+      }
+    }
+  },
+  "reduction_input_tokens_pct": {
+    "after_vs_before": 41.6,
+    "repeat_live_vs_before": 52.8
+  },
+  "output_token_caps": {
+    "edge_gate": 768,
+    "fundamentals": 1024,
+    "sentiment": 1024,
+    "technicals": 1024,
+    "exit_manager": 1024,
+    "bull": 1536,
+    "bear": 1536,
+    "judge": 1024,
+    "risk_manager": 1024,
+    "portfolio_manager": 1536,
+    "brief": 768,
+    "explain": 768
+  },
+  "caveats": [
+    "Input tokens are chars \u00f7 calibrated chars-per-token, not provider counts.",
+    "Outputs are canned (~80 words) in every arm, so downstream prompts that embed earlier outputs (bear sees bull, PM sees all) are shorter than with real, longer LLM answers \u2014 the 'before' arm is therefore an UNDERestimate of the old cost.",
+    "Output tokens (incl. Gemini thinking) are not measured here; they are bounded by the per-agent caps and must be measured on a live run.",
+    "Pre-gate disabled: this is the cost of a convened decision; skipped days cost 0."
+  ]
+}

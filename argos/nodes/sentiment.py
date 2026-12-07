@@ -32,7 +32,13 @@ def _format_prompt(state: FuseState) -> str:
 
 
 NEWS_LOOKBACK_DAYS = 7
-NEWS_MAX_ITEMS = 20
+NEWS_MAX_ITEMS = 12          # after relevance filtering (was 20 unfiltered)
+NEWS_FETCH_ITEMS = 50
+
+
+def _relevant_only() -> bool:
+    import os
+    return os.environ.get("SENTIMENT_RELEVANT_ONLY", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def _headline_block(items: list[dict]) -> str:
@@ -65,12 +71,20 @@ def sentiment_node(state: FuseState) -> dict:
     existing_prompts = dict(state.get("analyst_prompts") or {})
 
     news = recent_news(ticker, days=NEWS_LOOKBACK_DAYS,
-                       limit=NEWS_MAX_ITEMS, as_of=as_of_date)
-    items = news.get("items") or []
+                       limit=NEWS_FETCH_ITEMS, as_of=as_of_date)
+    fetched = news.get("items") or []
+    # Drop round-ups that merely tag the ticker — they cost prompt tokens and
+    # add noise. SENTIMENT_RELEVANT_ONLY=0 restores the unfiltered list.
+    if _relevant_only():
+        from argos.data.news import relevant_items
+        items = relevant_items(list(fetched), ticker)[:NEWS_MAX_ITEMS]
+    else:
+        items = fetched[:NEWS_MAX_ITEMS]
     news_meta = {
         "source": "finnhub",
         "from": news.get("from"), "to": news.get("to"),
-        "n_items": len(items), "error": news.get("error"),
+        "n_items": len(items), "n_fetched": len(fetched),
+        "relevance_filter": _relevant_only(), "error": news.get("error"),
         "headlines": [
             {"id": f"N{i}", "datetime": it.get("datetime"),
              "source": it.get("source"), "headline": it.get("headline"),
@@ -97,6 +111,24 @@ def sentiment_node(state: FuseState) -> dict:
             out["errors"] = [f"sentiment: news unavailable: {news['error']}"]
         return out
 
+    # Live only: same headline set as a previous live run → reuse that verdict.
+    from argos import agent_memo
+    from argos.market_calendar import is_live_as_of
+    memo_key = None
+    if is_live_as_of(as_of_date):
+        memo_key = agent_memo.key_of(ticker.upper(), sorted((it.get("url") or it.get("headline") or "")
+                                                            for it in items))
+        hit = agent_memo.get(agent_name, memo_key)
+        if hit:
+            signal_dict = {**hit["output"], "news": news_meta,
+                           "memo": {"hit": True, "from_as_of": hit.get("as_of"), "key": memo_key}}
+            logger.info("%s: memo hit (same %d headlines as %s) — 0 tokens",
+                        agent_name, len(items), hit.get("as_of"))
+            return {"sentiment_signal": signal_dict,
+                    "analyst_prompts": {**existing_prompts,
+                                        "sentiment": {"system": "", "user": "", "skipped": "memo_hit",
+                                                      "memo_key": memo_key}}}
+
     try:
         llm = get_llm(agent_name)
         structured_llm = llm.with_structured_output(AnalystSignal)
@@ -115,6 +147,9 @@ def sentiment_node(state: FuseState) -> dict:
         ])
 
         signal_dict = result.model_dump()
+        if memo_key:
+            agent_memo.put(agent_name, memo_key, dict(signal_dict), as_of_date)
+            signal_dict["memo"] = {"hit": False, "key": memo_key}
         signal_dict["news"] = news_meta
         logger.info("%s signal: %s (confidence: %.2f)", agent_name,
                     signal_dict["signal"], signal_dict["confidence"])

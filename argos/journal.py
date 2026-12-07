@@ -92,10 +92,11 @@ def _indicator_composite(technicals_signal: dict | None) -> dict:
 def _run_config(final_state: dict) -> dict:
     import os
     try:
-        from argos.model_router import AGENT_MODEL_MAP
+        from argos.model_router import AGENT_MODEL_MAP, token_config
         models = {a: f"{c.provider}/{c.model_name}" for a, c in AGENT_MODEL_MAP.items()}
+        tok_cfg = token_config()
     except Exception:  # noqa: BLE001
-        models = {}
+        models, tok_cfg = {}, {}
     env = {k: os.environ.get(k) for k in (
         "MARKET", "PREGATE_ENABLED", "EDGE_GATE_ENABLED", "MAX_DEBATE_ROUNDS",
         "KRONOS_CONTEXT_BARS", "LLM_CACHE_ENABLED", "DAILY_TOKEN_BUDGET")}
@@ -106,6 +107,9 @@ def _run_config(final_state: dict) -> dict:
         "horizon_days": final_state.get("horizon_days"),
         "force_committee": final_state.get("force_committee"),
         "primary_models": models,
+        # agent modes (rules vs llm), output caps, thinking level, memo — the
+        # token-management switches that change what a decision costs
+        "token_config": tok_cfg,
     }
 
 

@@ -185,6 +185,11 @@ AGENT_MODEL_MAP: dict[str, ModelConfig] = {
     "brief":        _build(GEMINI_KEY_C, GEMINI_FLASH_LITE,
                            tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
 
+    # Optional "why is it moving" narrative (argos.explain.narrate) — one
+    # call over a compact JSON, cheapest tier, output-capped.
+    "explain":      _build(GEMINI_KEY_C, GEMINI_FLASH_LITE,
+                           tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
+
     # Debate — SYMMETRIC. Same primary model + same chain.
     "bull": _build(GEMINI_KEY_A, GEMINI_FLASH,
                    tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
@@ -215,10 +220,91 @@ def get_model_config(agent_name: str) -> ModelConfig:
     return AGENT_MODEL_MAP[agent_name]
 
 
+# ── Output caps + thinking control (token management) ───────────────────────
+# Output tokens were ~29% of every decision and are priced several times
+# higher than input. Two levers:
+#   * max_output_tokens per agent — a structured verdict is a few hundred
+#     tokens; the caps leave ~2-3x headroom so valid JSON is never truncated.
+#     Override one agent with MAX_OUT_<AGENT>=N (e.g. MAX_OUT_BULL=2048);
+#     MAX_OUT_DISABLE=1 removes all caps.
+#   * GEMINI_THINKING (default "low") — Gemini 3 models think before answering
+#     and bill those thoughts as output. "low" keeps some reasoning; "off"
+#     (or "default") sends no thinking parameter at all. If a model rejects
+#     the parameter, the call is retried once on the same model without it
+#     (logged, and remembered for the process) instead of silently falling
+#     through to a different provider.
+MAX_OUTPUT_TOKENS: dict[str, int] = {
+    "edge_gate": 768,
+    "fundamentals": 1024,
+    "sentiment": 1024,
+    "technicals": 1024,
+    "exit_manager": 1024,
+    "bull": 1536,
+    "bear": 1536,
+    "judge": 1024,
+    "risk_manager": 1024,
+    "portfolio_manager": 1536,
+    "brief": 768,
+    "explain": 768,
+}
+_THINKING_REJECTED: set[str] = set()
+
+
+def max_output_tokens(agent_name: Optional[str]) -> Optional[int]:
+    if not agent_name or os.environ.get("MAX_OUT_DISABLE", "").strip() in ("1", "true", "yes"):
+        return None
+    env = os.environ.get(f"MAX_OUT_{agent_name.upper()}")
+    if env:
+        try:
+            v = int(env)
+            return v if v > 0 else None
+        except ValueError:
+            pass
+    return MAX_OUTPUT_TOKENS.get(agent_name)
+
+
+def thinking_level(model_name: str) -> Optional[str]:
+    lvl = os.environ.get("GEMINI_THINKING", "low").strip().lower()
+    if lvl in ("", "off", "default", "none") or model_name in _THINKING_REJECTED:
+        return None
+    return lvl
+
+
+def token_config() -> dict:
+    """Journalled with every decision (reproducibility, CLAUDE.md)."""
+    return {
+        "technicals_mode": os.environ.get("TECHNICALS_MODE", "rules"),
+        "risk_mode": os.environ.get("RISK_MODE", "rules"),
+        "gemini_thinking": os.environ.get("GEMINI_THINKING", "low"),
+        "max_output_tokens": {a: max_output_tokens(a) for a in MAX_OUTPUT_TOKENS},
+        "agent_memo": os.environ.get("AGENT_MEMO", "1"),
+        "sentiment_relevant_only": os.environ.get("SENTIMENT_RELEVANT_ONLY", "1"),
+        "debate_compact_evidence": os.environ.get("DEBATE_COMPACT_EVIDENCE", "1"),
+        "version": TOKEN_CONFIG_VERSION,
+    }
+
+
+# Bump when a change alters per-decision token use, so cost estimates only
+# average runs made under the current configuration.
+TOKEN_CONFIG_VERSION = 2
+
+
 # ── LLM instantiation ───────────────────────────────────────────────────────
 
 
-def _make_gemini(cfg: ModelConfig):
+def _gemini_kwargs(cfg: ModelConfig, agent_name: Optional[str] = None,
+                   thinking: bool = True) -> dict:
+    kw: dict = {}
+    cap = max_output_tokens(agent_name)
+    if cap:
+        kw["max_output_tokens"] = cap
+    lvl = thinking_level(cfg.model_name) if thinking else None
+    if lvl:
+        kw["thinking_level"] = lvl
+    return kw
+
+
+def _make_gemini(cfg: ModelConfig, agent_name: Optional[str] = None, thinking: bool = True):
     from langchain_google_genai import ChatGoogleGenerativeAI
     api_key = os.environ.get(cfg.api_key_env)
     if not api_key:
@@ -228,6 +314,7 @@ def _make_gemini(cfg: ModelConfig):
     llm = ChatGoogleGenerativeAI(
         model=cfg.model_name, google_api_key=api_key,
         temperature=0.3, max_retries=max_retries, timeout=timeout,
+        **_gemini_kwargs(cfg, agent_name, thinking),
     )
     if cfg.grounded:
         try:
@@ -239,25 +326,29 @@ def _make_gemini(cfg: ModelConfig):
     return llm
 
 
-def _make_groq(cfg: ModelConfig):
+def _make_groq(cfg: ModelConfig, agent_name: Optional[str] = None):
     from langchain_groq import ChatGroq
     api_key = os.environ.get(cfg.api_key_env)
     if not api_key:
         raise EnvironmentError(f"Missing {cfg.api_key_env}")
+    cap = max_output_tokens(agent_name)
     return ChatGroq(
         model=cfg.model_name, api_key=api_key,
         temperature=0.3, max_retries=3, timeout=45,
         model_kwargs={"tool_choice": "none"},
+        **({"max_tokens": cap} if cap else {}),
     )
 
 
-def _make_openai_compatible(cfg: ModelConfig):
+def _make_openai_compatible(cfg: ModelConfig, agent_name: Optional[str] = None):
     """OpenAI-compatible providers: OpenRouter, Cerebras, SambaNova, NVIDIA, Ollama."""
     from langchain_openai import ChatOpenAI
     api_key = os.environ.get(cfg.api_key_env) or "not-required"
+    cap = max_output_tokens(agent_name)
     return ChatOpenAI(
         model=cfg.model_name, api_key=api_key, base_url=cfg.base_url,
         temperature=0.3, max_retries=3, timeout=45,
+        **({"max_tokens": cap} if cap else {}),
     )
 
 
@@ -272,11 +363,12 @@ _DISPATCH = {
 }
 
 
-def _make_llm_from_cfg(cfg: ModelConfig):
+def _make_llm_from_cfg(cfg: ModelConfig, agent_name: Optional[str] = None):
     fn = _DISPATCH[cfg.provider]
-    logger.info("LLM: %s / %s [key=%s]%s", cfg.provider, cfg.model_name,
-                cfg.api_key_env, " [grounded]" if cfg.grounded else "")
-    return fn(cfg)
+    logger.info("LLM: %s / %s [key=%s]%s max_out=%s", cfg.provider, cfg.model_name,
+                cfg.api_key_env, " [grounded]" if cfg.grounded else "",
+                max_output_tokens(agent_name))
+    return fn(cfg, agent_name)
 
 
 class FallbackLLM:
@@ -288,16 +380,17 @@ class FallbackLLM:
     provider when the primary raises (429/503/quota/timeout/etc.).
     """
 
-    def __init__(self, llms, labels, agent_name: Optional[str] = None):
+    def __init__(self, llms, labels, agent_name: Optional[str] = None, cfgs=None):
         self._llms = llms
         self._labels = labels
         self._agent_name = agent_name
+        self._cfgs = list(cfgs) if cfgs else [None] * len(llms)
         self._structured_schema = None
         self._structured_kwargs: dict = {}
         self._binds: list[tuple[tuple, dict]] = []
 
     def _clone(self) -> "FallbackLLM":
-        clone = FallbackLLM(self._llms, self._labels, self._agent_name)
+        clone = FallbackLLM(self._llms, self._labels, self._agent_name, self._cfgs)
         clone._structured_schema = self._structured_schema
         clone._structured_kwargs = dict(self._structured_kwargs)
         clone._binds = list(self._binds)
@@ -332,8 +425,7 @@ class FallbackLLM:
         return llm
 
     def invoke(self, messages, **kwargs):
-        from argos.llm_cache import cache_get, cache_put, is_enabled
-        from argos.token_usage import TokenCapture
+        from argos.llm_cache import cache_get, is_enabled
         cache_key = None
         if is_enabled() and self._agent_name and self._structured_schema is not None:
             cache_key = (self._agent_name, self._labels[0] if self._labels else "?",
@@ -356,21 +448,23 @@ class FallbackLLM:
         last_err: Exception | None = None
         for i, (llm, label) in enumerate(zip(self._llms, self._labels)):
             try:
-                inner = self._prepare(llm, label)
-                call_kwargs = dict(kwargs)
-                cfg = dict(call_kwargs.get("config") or {})
-                existing_cbs = list(cfg.get("callbacks") or [])
-                existing_cbs.append(TokenCapture(self._agent_name or "?", label))
-                cfg["callbacks"] = existing_cbs
-                call_kwargs["config"] = cfg
-                result = inner.invoke(messages, **call_kwargs)
-                if cache_key is not None:
-                    try:
-                        payload = result.model_dump() if hasattr(result, "model_dump") else result
-                        cache_put(cache_key, payload)
-                    except Exception as e:  # noqa: BLE001
-                        logger.debug("Cache put failed: %s", e)
-                return result
+                try:
+                    inner = self._prepare(llm, label)
+                    return self._call(inner, label, messages, kwargs, cache_key)
+                except Exception as e:  # noqa: BLE001
+                    cfg = self._cfgs[i] if i < len(self._cfgs) else None
+                    if not (cfg is not None and cfg.provider == "gemini" and "thinking" in str(e).lower()
+                            and cfg.model_name not in _THINKING_REJECTED):
+                        raise
+                    # The model rejected the thinking parameter: retry the SAME
+                    # model once without it rather than drifting to another provider.
+                    logger.warning("%s rejected thinking_level (%s) — retrying without it",
+                                   label, str(e).splitlines()[0][:160])
+                    _THINKING_REJECTED.add(cfg.model_name)
+                    llm = _make_gemini(cfg, self._agent_name, thinking=False)
+                    self._llms[i] = llm
+                    inner = self._prepare(llm, label)
+                    return self._call(inner, label, messages, kwargs, cache_key)
             except Exception as e:  # noqa: BLE001
                 last_err = e
                 remaining = len(self._llms) - i - 1
@@ -382,6 +476,24 @@ class FallbackLLM:
         raise RuntimeError(
             f"All {len(self._llms)} providers exhausted. Last error: {last_err}"
         )
+
+    def _call(self, inner, label, messages, kwargs, cache_key):
+        from argos.llm_cache import cache_put
+        from argos.token_usage import TokenCapture
+        call_kwargs = dict(kwargs)
+        cfg = dict(call_kwargs.get("config") or {})
+        existing_cbs = list(cfg.get("callbacks") or [])
+        existing_cbs.append(TokenCapture(self._agent_name or "?", label))
+        cfg["callbacks"] = existing_cbs
+        call_kwargs["config"] = cfg
+        result = inner.invoke(messages, **call_kwargs)
+        if cache_key is not None:
+            try:
+                payload = result.model_dump() if hasattr(result, "model_dump") else result
+                cache_put(cache_key, payload)
+            except Exception as e:  # noqa: BLE001
+                logger.debug("Cache put failed: %s", e)
+        return result
 
 
 def get_llm(agent_name: str):
@@ -396,6 +508,7 @@ def get_llm(agent_name: str):
     candidates = [cfg] + list(cfg.fallbacks)
     built: list = []
     labels: list = []
+    cfgs: list = []
     for candidate in candidates:
         if not os.environ.get(candidate.api_key_env):
             logger.info("Skipping %s/%s for %s — missing %s",
@@ -403,8 +516,9 @@ def get_llm(agent_name: str):
                         candidate.api_key_env)
             continue
         try:
-            built.append(_make_llm_from_cfg(candidate))
+            built.append(_make_llm_from_cfg(candidate, agent_name))
             labels.append(f"{candidate.provider}/{candidate.model_name}")
+            cfgs.append(candidate)
         except Exception as e:  # noqa: BLE001
             logger.warning("Provider %s failed to build for %s: %s",
                            candidate.provider, agent_name, e)
@@ -413,4 +527,4 @@ def get_llm(agent_name: str):
             f"No usable provider for agent {agent_name}. "
             f"Set at least one of: {', '.join(c.api_key_env for c in candidates)}."
         )
-    return FallbackLLM(built, labels, agent_name=agent_name)
+    return FallbackLLM(built, labels, agent_name=agent_name, cfgs=cfgs)

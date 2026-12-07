@@ -118,6 +118,29 @@ def fundamentals_node(state: FuseState) -> dict:
             "errors": [f"fundamentals: data unavailable: {reason}"],
         }
 
+    # Live only: fundamentals change when a new 10-Q/10-K lands, not daily.
+    # Reuse the verdict for the same filing unless price drifted > 10%
+    # (the prompt's P/E would then differ materially).
+    from argos import agent_memo
+    from argos.market_calendar import is_live_as_of
+    memo_key = None
+    price = _last_close(state)
+    if is_live_as_of(as_of_date) and not is_nepse() and data_meta.get("latest_quarter_end"):
+        memo_key = agent_memo.key_of(ticker.upper(), data_meta.get("latest_quarter_end"),
+                                     data_meta.get("latest_quarter_filed"))
+        hit = agent_memo.get(agent_name, memo_key)
+        p0 = (hit or {}).get("price")
+        if hit and price and p0 and abs(price / p0 - 1) <= agent_memo.MAX_PRICE_DRIFT:
+            logger.info("%s: memo hit (same filing %s, verdict from %s) - 0 tokens",
+                        agent_name, data_meta.get("latest_quarter_filed"), hit.get("as_of"))
+            return {
+                "fundamentals_signal": {**hit["output"], "data": data_meta,
+                                        "memo": {"hit": True, "from_as_of": hit.get("as_of"),
+                                                 "price_then": p0, "key": memo_key}},
+                "analyst_prompts": {"fundamentals": {"system": "", "user": "",
+                                                     "skipped": "memo_hit", "memo_key": memo_key}},
+            }
+
     try:
         llm = get_llm(agent_name)
         structured_llm = llm.with_structured_output(AnalystSignal)
@@ -132,6 +155,9 @@ def fundamentals_node(state: FuseState) -> dict:
             ("user", user_message),
         ])
         signal_dict = result.model_dump()
+        if memo_key:
+            agent_memo.put(agent_name, memo_key, dict(signal_dict), as_of_date, {"price": price})
+            signal_dict["memo"] = {"hit": False, "key": memo_key}
         signal_dict["data"] = data_meta
         logger.info("%s signal: %s (confidence: %.2f)", agent_name,
                     signal_dict["signal"], signal_dict["confidence"])
