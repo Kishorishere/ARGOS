@@ -1,6 +1,6 @@
 # What does the multi-agent debate do? (zero-token study of the journals)
 
-Generated 2026-12-07T06:33:52+00:00 · universe `nasdaq_focus` · tickers NVDA, TSLA, ORCL, KO · n = 212 decisions · dates 2024-01-02 → 2024-12-31 · models: openai/gpt-4o, openai/gpt-4o-mini · argos versions: 55e0a05.
+Generated 2026-12-07T08:00:41+00:00 · universe `nasdaq_focus` · tickers NVDA, TSLA, ORCL, KO · n = 212 decisions · dates 2024-01-02 → 2024-12-31 · models: openai/gpt-4o, openai/gpt-4o-mini · argos versions: 55e0a05.
 
 Every rate has a Wilson 95% CI; every mean a bootstrap 95% CI. Produced by `scripts/debate_analysis.py`; no LLM was called.
 
@@ -120,6 +120,66 @@ Examples of unsupported numbers (lenient; for manual audit):
 - bull: NVDA 2024-10-15: '0.61' in “NVIDIA's fundamentals are exceptionally strong, with a 101% year-over-year revenue growth and an EPS of $2.70 beating expectations by $0.61.…”
 - bull: NVDA 2024-10-15: '0.61' in “The bull case for NVIDIA is supported by its outstanding fundamentals. The company reported a significant revenue growth of 101% year-over-y…”
 - portfolio_manager: KO 2024-07-23: '4.02' in “Coca-Cola's Q2 2024 earnings beat expectations with $12 billion in revenue and $0.78 EPS, indicating strong demand and growth. The fundament…”
+## Q9 — Does keeping only the most confident calls raise accuracy? (selective prediction, h = 5)
+
+Calls are ranked by the score; *coverage* keeps the top fraction. *Always-up, same selection* scores the naive guess on exactly the kept dates, so a curve that rises only because the kept dates rallied is visible. AURC = area under the risk–coverage curve (lower is better); *random ranking* has flat risk equal to the overall error. AURC − random < 0 with a CI below 0 means the score ranks right calls first.
+
+**judge confidence → judge side** (n = 212; Spearman(score, correct) = +0.211; AURC 0.421 vs random 0.425, difference -0.003 [-0.065, +0.060])
+
+| coverage | n kept | accuracy | always-up, same selection |
+|---:|---:|---|---|
+| 10% | 21 | 13/21 (62%, CI 41%–79%) | 13/21 (62%, CI 41%–79%) |
+| 25% | 53 | 30/53 (57%, CI 43%–69%) | 26/53 (49%, CI 36%–62%) |
+| 50% | 106 | 58/106 (55%, CI 45%–64%) | 54/106 (51%, CI 42%–60%) |
+| 75% | 159 | 95/159 (60%, CI 52%–67%) | 82/159 (52%, CI 44%–59%) |
+| 100% | 212 | 122/212 (58%, CI 51%–64%) | 109/212 (51%, CI 45%–58%) |
+
+**|bull − bear| → side of the more confident debater** (n = 209; Spearman(score, correct) = -0.003; AURC 0.406 vs random 0.450, difference -0.044 [-0.106, +0.021])
+
+| coverage | n kept | accuracy | always-up, same selection |
+|---:|---:|---|---|
+| 10% | 21 | 15/21 (71%, CI 50%–86%) | 17/21 (81%, CI 60%–92%) |
+| 25% | 52 | 32/52 (62%, CI 48%–74%) | 35/52 (67%, CI 54%–78%) |
+| 50% | 104 | 57/104 (55%, CI 45%–64%) | 60/104 (58%, CI 48%–67%) |
+| 75% | 157 | 86/157 (55%, CI 47%–62%) | 84/157 (54%, CI 46%–61%) |
+| 100% | 209 | 115/209 (55%, CI 48%–62%) | 108/209 (52%, CI 45%–58%) |
+
+## Q10 — Does the bull/bear asymmetry depend on the market regime?
+
+Regime = the causal US label from `argos/regime.py` (SPY vs SMA50/200, VIX 1-year percentile, sector breadth), using bars up to each decision date. Gap = final-round bull − bear confidence.
+
+Dates per regime: {'risk-on': 25, 'neutral': 15, 'risk-off': 13}.
+
+| regime | ticker | n | mean gap | 95% CI | bull more confident |
+|---|---|---:|---:|---|---|
+| neutral | POOLED | 60 | +0.027 | [-0.032, +0.083] | 31/60 (52%, CI 39%–64%) |
+| neutral | KO | 15 | +0.037 | [-0.070, +0.133] | 9/15 (60%, CI 36%–80%) |
+| neutral | NVDA | 15 | +0.270 | [+0.210, +0.323] | 14/15 (93%, CI 70%–99%) |
+| neutral | ORCL | 15 | -0.080 | [-0.160, +0.013] | 4/15 (27%, CI 11%–52%) |
+| neutral | TSLA | 15 | -0.120 | [-0.200, -0.033] | 4/15 (27%, CI 11%–52%) |
+| risk-off | POOLED | 52 | +0.059 | [+0.000, +0.118] | 31/52 (60%, CI 46%–72%) |
+| risk-off | KO | 13 | +0.138 | [+0.038, +0.223] | 10/13 (77%, CI 50%–92%) |
+| risk-off | NVDA | 13 | +0.273 | [+0.215, +0.327] | 13/13 (100%, CI 77%–100%) |
+| risk-off | ORCL | 13 | -0.085 | [-0.162, +0.000] | 4/13 (31%, CI 13%–58%) |
+| risk-off | TSLA | 13 | -0.092 | [-0.185, +0.000] | 4/13 (31%, CI 13%–58%) |
+| risk-on | POOLED | 100 | -0.002 | [-0.043, +0.043] | 48/100 (48%, CI 38%–58%) |
+| risk-on | KO | 25 | -0.120 | [-0.180, -0.052] | 5/25 (20%, CI 9%–39%) |
+| risk-on | NVDA | 25 | +0.248 | [+0.210, +0.284] | 25/25 (100%, CI 87%–100%) |
+| risk-on | ORCL | 25 | -0.022 | [-0.096, +0.052] | 11/25 (44%, CI 27%–63%) |
+| risk-on | TSLA | 25 | -0.114 | [-0.184, -0.042] | 7/25 (28%, CI 14%–48%) |
+
+## Q11 — How often does each agent commit, and how right is it when it does? (h = 5)
+
+Coverage = share of decisions with a directional call (neutral, tie and HOLD are abstentions, which are valid outputs). Accuracy is on committed calls only, next to always-up on the same dates.
+
+| agent | coverage | accuracy when committed | always-up, same dates |
+|---|---|---|---|
+| fundamentals | 66/212 (31%, CI 25%–38%) | 41/66 (62%, CI 50%–73%) | 41/66 (62%, CI 50%–73%) |
+| sentiment | 54/212 (25%, CI 20%–32%) | 34/54 (63%, CI 50%–75%) | 33/54 (61%, CI 48%–73%) |
+| technicals | 173/212 (82%, CI 76%–86%) | 84/173 (49%, CI 41%–56%) | 93/173 (54%, CI 46%–61%) |
+| judge | 212/212 (100%, CI 98%–100%) | 122/212 (58%, CI 51%–64%) | 109/212 (51%, CI 45%–58%) |
+| final | 34/212 (16%, CI 12%–22%) | 26/34 (76%, CI 60%–88%) | 25/34 (74%, CI 57%–85%) |
+
 
 ## Caveats
 

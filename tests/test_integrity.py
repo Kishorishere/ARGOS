@@ -268,3 +268,20 @@ def test_rejudge_side_mapping():
     assert rj._side("b", "A=bull,B=bear") == "bear"
     assert rj._side("A", "A=bear,B=bull") == "bear"
     assert rj._side("tie", "A=bull,B=bear") == "tie"
+
+
+def test_aurc_orders_correct_calls_first():
+    da = _load_script("debate_analysis")
+    good = [(0.9, 1), (0.8, 1), (0.3, 0), (0.2, 0)]     # confident calls are the right ones
+    bad = [(0.9, 0), (0.8, 0), (0.3, 1), (0.2, 1)]
+    assert da._aurc(good) < 0.5 < da._aurc(bad)
+    assert da._aurc(good) == pytest.approx((0 + 0 + 1 / 3 + 2 / 4) / 4)
+
+
+def test_mcnemar_exact():
+    spec = importlib.util.spec_from_file_location("compare_debate_arms", REPO / "scripts" / "compare_debate_arms.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.mcnemar_p(0, 0) is None
+    assert m.mcnemar_p(5, 5) == pytest.approx(1.0)
+    assert m.mcnemar_p(8, 0) == pytest.approx(2 / 2 ** 8)

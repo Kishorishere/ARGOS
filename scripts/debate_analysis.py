@@ -437,6 +437,139 @@ def q8_grounding(recs: list[dict], seed: int = 1) -> dict:
     return out
 
 
+# ── Q9 selective prediction ──────────────────────────────────────────────────
+
+COVERAGES = (0.10, 0.25, 0.50, 0.75, 1.00)
+
+
+def _aurc(pts: list[tuple[float, int]]) -> Optional[float]:
+    """Area under the risk–coverage curve: mean error of the top-k by score,
+    averaged over k = 1..n (lower is better). Ties broken by input order."""
+    if not pts:
+        return None
+    s = sorted(pts, key=lambda p: -p[0])
+    err, tot = 0, 0.0
+    for k, (_, y) in enumerate(s, 1):
+        err += 1 - y
+        tot += err / k
+    return tot / len(s)
+
+
+def _selective(rows: list[tuple[float, int, float]], seed: int = 9) -> dict:
+    """rows = (score, direction ±1, realized return). Accuracy of the top
+    fraction by score vs the whole set and vs always-up on the SAME selection."""
+    rows = [(s, d, x) for s, d, x in rows if d is not None and x is not None and x != 0 and s is not None]
+    pts = [(s, int(d * x > 0)) for s, d, x in rows]
+    if len(pts) < 10:
+        return {"n": len(pts)}
+    order = sorted(range(len(rows)), key=lambda i: -rows[i][0])
+    curve = []
+    for c in COVERAGES:
+        k = max(1, int(round(c * len(rows))))
+        sel = [rows[i] for i in order[:k]]
+        curve.append({"coverage": c, "n": k,
+                      "accuracy": rate(sum(1 for _, d, x in sel if d * x > 0), k),
+                      "always_up_same_selection": rate(sum(1 for *_, x in sel if x > 0), k)})
+    a = _aurc(pts)
+    base = 1 - sum(y for _, y in pts) / len(pts)          # random ranking: flat risk = overall error
+    rng = random.Random(seed)
+    diffs = []
+    for _ in range(N_BOOT):
+        bs = [pts[rng.randrange(len(pts))] for _ in pts]
+        diffs.append(_aurc(bs) - (1 - sum(y for _, y in bs) / len(bs)))
+    diffs.sort()
+    return {"n": len(pts), "curve": curve, "aurc": a, "aurc_random_ranking": base, "aurc_minus_random": a - base,
+            "aurc_minus_random_ci95": [diffs[int(0.025 * N_BOOT)], diffs[int(0.975 * N_BOOT) - 1]],
+            "spearman(score, correct)": spearman([s for s, _ in pts], [y for _, y in pts])}
+
+
+def q9_selective(recs: list[dict], h: int = 5) -> dict:
+    """Does keeping only the most confident calls raise accuracy?
+    Negative AURC − random = the score ranks correct calls first."""
+    judge, gap = [], []
+    for r in recs:
+        x = r["_fwd"].get(h)
+        j = r.get("judge_verdict") or {}
+        judge.append((j.get("confidence"), ev._judge_direction(r), x))
+        b, s = _final_conf(r, "bull"), _final_conf(r, "bear")
+        if b is not None and s is not None and b != s:
+            gap.append((abs(b - s), 1 if b > s else -1, x))
+    return {"horizon": h, "judge confidence → judge side": _selective(judge),
+            "|bull − bear| → side of the more confident debater": _selective(gap)}
+
+
+# ── Q10 asymmetry by market regime ───────────────────────────────────────────
+
+def _regime_labels(dates: list[str]) -> dict[str, Optional[str]]:
+    """Causal US regime label (argos.regime rules, bars up to each date)."""
+    import pandas as pd
+    from argos.data.ohlcv_loader import load_many
+    from argos.regime import ALL, _closes, regime_series
+    end = max(dates)
+    wins = load_many(list(ALL), end, lookback_days=900, allow_today=False)
+    frames = {}
+    for t, w in wins.items():
+        if w.get("ohlcv"):
+            df = pd.DataFrame(w["ohlcv"]).set_index("date")
+            df.index = pd.to_datetime(df.index)
+            frames[t] = df.rename(columns={"close": "Close"})
+    closes = _closes(frames)
+    if "SPY" not in closes:
+        return {d: None for d in dates}
+    lab = regime_series(closes)["label"]
+    out = {}
+    for d in dates:
+        s = lab.loc[:pd.Timestamp(d)].dropna()
+        out[d] = s.iloc[-1] if len(s) else None
+    return out
+
+
+def q10_regime(recs: list[dict]) -> dict:
+    try:
+        labels = _regime_labels(sorted({r["date"] for r in recs}))
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"regime labels unavailable: {e}"}
+    per = defaultdict(list)
+    for r in recs:
+        b, s = _final_conf(r, "bull"), _final_conf(r, "bear")
+        lab = labels.get(r["date"])
+        if b is None or s is None or lab is None:
+            continue
+        per[(lab, "POOLED")].append(b - s)
+        per[(lab, r["ticker"])].append(b - s)
+    out = {}
+    for (lab, t), g in sorted(per.items()):
+        out.setdefault(lab, {})[t] = {"n": len(g), "gap_mean": float(np.mean(g)), "gap_ci95": list(boot_mean_ci(g)),
+                                      "bull_more_confident": rate(sum(1 for x in g if x > 0), len(g))}
+    return {"labels": dict(Counter(v for v in labels.values() if v)), "by_regime": out}
+
+
+# ── Q11 per-agent coverage ───────────────────────────────────────────────────
+
+def q11_coverage(recs: list[dict], h: int = 5) -> dict:
+    """How often each agent commits to a direction, and how right it is when
+    it does (vs always-up on the same dates). Abstaining is a valid output."""
+    out = {}
+    agents = ("fundamentals", "sentiment", "technicals", "judge", "final")
+    for a in agents:
+        n, calls, right, up = 0, 0, 0, 0
+        for r in recs:
+            x = r["_fwd"].get(h)
+            d = ev._judge_direction(r) if a == "judge" else ev._extract_agent_directions(r).get(a)
+            n += 1
+            if d in (1, -1):
+                calls += 1
+                if x is not None and x != 0:
+                    right += int(d * x > 0)
+                    up += int(x > 0)
+        scored = sum(1 for r in recs if (ev._judge_direction(r) if a == "judge"
+                                         else ev._extract_agent_directions(r).get(a)) in (1, -1)
+                     and r["_fwd"].get(h) not in (None, 0))
+        out[a] = {"coverage": rate(calls, n), "accuracy_when_committed": rate(right, scored),
+                  "always_up_same_dates": rate(up, scored)}
+    return out
+
+
 # ── report ───────────────────────────────────────────────────────────────────
 
 def _p(x: dict) -> str:
@@ -549,6 +682,47 @@ def render(res: dict) -> str:
     for a, x in res["q8"].items():
         for e in x["examples_unsupported"][:3]:
             L.append(f"- {a}: {e}")
+    L += ["## Q9 — Does keeping only the most confident calls raise accuracy? (selective prediction, h = 5)", "",
+          "Calls are ranked by the score; *coverage* keeps the top fraction. *Always-up, same selection* scores the "
+          "naive guess on exactly the kept dates, so a curve that rises only because the kept dates rallied is "
+          "visible. AURC = area under the risk–coverage curve (lower is better); *random ranking* has flat risk "
+          "equal to the overall error. AURC − random < 0 with a CI below 0 means the score ranks right calls first.", ""]
+    for name, s in res["q9"].items():
+        if name == "horizon" or not isinstance(s, dict):
+            continue
+        if "curve" not in s:
+            L += [f"**{name}**: too few scored calls (n = {s.get('n')}).", ""]
+            continue
+        L += [f"**{name}** (n = {s['n']}; Spearman(score, correct) = {_f(s['spearman(score, correct)'], 3)}; "
+              f"AURC {s['aurc']:.3f} vs random {s['aurc_random_ranking']:.3f}, "
+              f"difference {s['aurc_minus_random']:+.3f} {_ci(s['aurc_minus_random_ci95'], 3)})", "",
+              "| coverage | n kept | accuracy | always-up, same selection |", "|---:|---:|---|---|"]
+        for c in s["curve"]:
+            L.append(f"| {c['coverage']:.0%} | {c['n']} | {_p(c['accuracy'])} | {_p(c['always_up_same_selection'])} |")
+        L.append("")
+    L += ["## Q10 — Does the bull/bear asymmetry depend on the market regime?", "",
+          "Regime = the causal US label from `argos/regime.py` (SPY vs SMA50/200, VIX 1-year percentile, sector "
+          "breadth), using bars up to each decision date. Gap = final-round bull − bear confidence.", ""]
+    q10 = res["q10"]
+    if q10.get("error"):
+        L += [f"*{q10['error']}*", ""]
+    else:
+        L += [f"Dates per regime: {q10['labels']}.", "",
+              "| regime | ticker | n | mean gap | 95% CI | bull more confident |", "|---|---|---:|---:|---|---|"]
+        for lab, rows in q10["by_regime"].items():
+            for t in ["POOLED"] + [k for k in rows if k != "POOLED"]:
+                if t in rows:
+                    x = rows[t]
+                    L.append(f"| {lab} | {t} | {x['n']} | {x['gap_mean']:+.3f} | {_ci(x['gap_ci95'], 3)} | "
+                             f"{_p(x['bull_more_confident'])} |")
+        L.append("")
+    L += ["## Q11 — How often does each agent commit, and how right is it when it does? (h = 5)", "",
+          "Coverage = share of decisions with a directional call (neutral, tie and HOLD are abstentions, which "
+          "are valid outputs). Accuracy is on committed calls only, next to always-up on the same dates.", "",
+          "| agent | coverage | accuracy when committed | always-up, same dates |", "|---|---|---|---|"]
+    for a, x in res["q11"].items():
+        L.append(f"| {a} | {_p(x['coverage'])} | {_p(x['accuracy_when_committed'])} | {_p(x['always_up_same_dates'])} |")
+    L.append("")
     L += ["", "## Caveats", "",
           "- **Memorization.** The journals were produced by models whose training data likely include 2024 prices "
           "and news; any directional accuracy here may be recall, not reasoning. A masked-entity or post-cutoff run is "
@@ -584,7 +758,8 @@ def main(argv: Optional[list[str]] = None) -> int:
            "date_range": [min(r["date"] for r in recs), max(r["date"] for r in recs)],
            "q1": q1_updating(recs), "q2": q2_asymmetry(recs), "q3": q3_judge_bias(recs),
            "q4": q4_direction(recs), "q5": q5_disagreement(recs), "q6": q6_calibration(recs),
-           "q7": q7_abstention(recs), "q8": q8_grounding(recs)}
+           "q7": q7_abstention(recs), "q8": q8_grounding(recs),
+           "q9": q9_selective(recs), "q10": q10_regime(recs), "q11": q11_coverage(recs)}
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "summary.json").write_text(json.dumps(res, indent=2, default=str), encoding="utf-8")
     md = render(res)
