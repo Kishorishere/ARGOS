@@ -311,13 +311,9 @@ def report(run_id: str) -> str:
 def _pin_judge():
     """Restrict the judge's fallback chain to the SAME model (key rotation
     only), so one experiment is never answered by a mix of models."""
-    import dataclasses
+    os.environ["EXPERIMENT_PIN_MODELS"] = "1"
     from argos import model_router as mr
-    cfg = mr.get_model_config("judge")
-    pinned = dataclasses.replace(cfg, fallbacks=tuple(f for f in cfg.fallbacks if f.model_name == cfg.model_name))
-    orig = mr.get_model_config
-    mr.get_model_config = lambda name: pinned if name == "judge" else orig(name)
-    return pinned
+    return mr.get_model_config("judge")
 
 
 def main(argv: Optional[list[str]] = None) -> int:

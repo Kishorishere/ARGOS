@@ -216,8 +216,30 @@ assert (
 ), "Bull and Bear must share the same primary model + key — see debate symmetry."
 
 
+def models_pinned() -> bool:
+    """EXPERIMENT_PIN_MODELS=1: every agent's fallback chain keeps only
+    same-provider, same-model entries (key rotation), so an experiment arm is
+    never silently answered by a mix of models. A call that exhausts the
+    pinned chain fails loudly instead of drifting to flash-lite / Groq."""
+    return os.environ.get("EXPERIMENT_PIN_MODELS", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def pinned_config(cfg: ModelConfig) -> ModelConfig:
+    import dataclasses
+    return dataclasses.replace(cfg, fallbacks=tuple(
+        f for f in cfg.fallbacks if f.model_name == cfg.model_name and f.provider == cfg.provider))
+
+
 def get_model_config(agent_name: str) -> ModelConfig:
-    return AGENT_MODEL_MAP[agent_name]
+    cfg = AGENT_MODEL_MAP[agent_name]
+    return pinned_config(cfg) if models_pinned() else cfg
+
+
+def generation_signature(agent_name: Optional[str]) -> str:
+    """The generation settings that change an answer without changing the
+    prompt — part of the LLM cache key so a different temperature, thinking
+    level or output cap never returns a stale answer."""
+    return f"t={TEMPERATURE}|think={os.environ.get('GEMINI_THINKING', 'low').strip().lower()}"            f"|max_out={max_output_tokens(agent_name)}"
 
 
 # ── Output caps + thinking control (token management) ───────────────────────
@@ -280,9 +302,14 @@ def token_config() -> dict:
         "agent_memo": os.environ.get("AGENT_MEMO", "1"),
         "sentiment_relevant_only": os.environ.get("SENTIMENT_RELEVANT_ONLY", "1"),
         "debate_compact_evidence": os.environ.get("DEBATE_COMPACT_EVIDENCE", "1"),
+        "temperature": TEMPERATURE,
+        "experiment_pin_models": models_pinned(),
         "version": TOKEN_CONFIG_VERSION,
     }
 
+
+# One sampling temperature for every provider (journalled; in the cache key).
+TEMPERATURE = 0.3
 
 # Bump when a change alters per-decision token use, so cost estimates only
 # average runs made under the current configuration.
@@ -313,7 +340,7 @@ def _make_gemini(cfg: ModelConfig, agent_name: Optional[str] = None, thinking: b
     timeout = int(os.environ.get("GEMINI_TIMEOUT_S", "20"))
     llm = ChatGoogleGenerativeAI(
         model=cfg.model_name, google_api_key=api_key,
-        temperature=0.3, max_retries=max_retries, timeout=timeout,
+        temperature=TEMPERATURE, max_retries=max_retries, timeout=timeout,
         **_gemini_kwargs(cfg, agent_name, thinking),
     )
     if cfg.grounded:
@@ -334,7 +361,7 @@ def _make_groq(cfg: ModelConfig, agent_name: Optional[str] = None):
     cap = max_output_tokens(agent_name)
     return ChatGroq(
         model=cfg.model_name, api_key=api_key,
-        temperature=0.3, max_retries=3, timeout=45,
+        temperature=TEMPERATURE, max_retries=3, timeout=45,
         model_kwargs={"tool_choice": "none"},
         **({"max_tokens": cap} if cap else {}),
     )
@@ -347,7 +374,7 @@ def _make_openai_compatible(cfg: ModelConfig, agent_name: Optional[str] = None):
     cap = max_output_tokens(agent_name)
     return ChatOpenAI(
         model=cfg.model_name, api_key=api_key, base_url=cfg.base_url,
-        temperature=0.3, max_retries=3, timeout=45,
+        temperature=TEMPERATURE, max_retries=3, timeout=45,
         **({"max_tokens": cap} if cap else {}),
     )
 
@@ -429,7 +456,8 @@ class FallbackLLM:
         cache_key = None
         if is_enabled() and self._agent_name and self._structured_schema is not None:
             cache_key = (self._agent_name, self._labels[0] if self._labels else "?",
-                         messages, self._structured_schema.__name__ if hasattr(self._structured_schema, "__name__") else str(self._structured_schema))
+                         messages, self._structured_schema.__name__ if hasattr(self._structured_schema, "__name__") else str(self._structured_schema),
+                         generation_signature(self._agent_name))
             hit = cache_get(cache_key)
             if hit is not None:
                 logger.info("LLM cache HIT [%s / %s]", self._agent_name,
@@ -490,7 +518,7 @@ class FallbackLLM:
         if cache_key is not None:
             try:
                 payload = result.model_dump() if hasattr(result, "model_dump") else result
-                cache_put(cache_key, payload)
+                cache_put(cache_key, payload, answered_by=label)
             except Exception as e:  # noqa: BLE001
                 logger.debug("Cache put failed: %s", e)
         return result

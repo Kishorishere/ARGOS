@@ -64,6 +64,46 @@ def analyst_router(state: FuseState) -> dict:
     return {"run_id": state.get("run_id") or str(uuid.uuid4())}
 
 
+# ── Ablation switches (CLAUDE.md "ablations are mandatory") ────────────────
+# Read at call time so one process can run several arms.
+#   JUDGE_ENABLED=0        the blind judge is not called; judge_verdict=None
+#                          (the PM already treats a missing verdict as a tie).
+#   DROP_ANALYST=<name>    that analyst is not called; its signal becomes an
+#                          explicit neutral placeholder marked dropped=True.
+#                          Dropping technicals also removes the indicator
+#                          snapshot, so the snapshot-based risk votes abstain.
+
+def judge_enabled() -> bool:
+    return os.environ.get("JUDGE_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+def dropped_analyst() -> str | None:
+    v = os.environ.get("DROP_ANALYST", "").strip().lower()
+    return v if v in ANALYST_NODES else None
+
+
+def _judge_or_skip(state: FuseState) -> dict:
+    if judge_enabled():
+        return judge_node(state)
+    logger.info("judge skipped (JUDGE_ENABLED=0)")
+    return {"judge_verdict": None,
+            "analyst_prompts": {"judge": {"system": "", "user": "", "skipped": "JUDGE_ENABLED=0"}}}
+
+
+def _analyst_or_drop(name: str, fn):
+    def run(state: FuseState) -> dict:
+        if dropped_analyst() != name:
+            return fn(state)
+        logger.info("%s dropped (DROP_ANALYST=%s)", name, name)
+        return {f"{name}_signal": {
+                    "signal": "neutral", "confidence": 0.0, "key_factors": [],
+                    "reasoning": f"(no {name} analysis in this run — DROP_ANALYST={name})",
+                    "dropped": True},
+                "analyst_prompts": {name: {"system": "", "user": "", "skipped": f"DROP_ANALYST={name}"}}}
+    run.__name__ = f"{name}_node"
+    return run
+
+
 def exit_short_circuit(state: FuseState) -> dict:
     """When the Exit Manager fires `exit_at_market`, produce a SELL final
     decision immediately (skipping analysts, debate, risk, portfolio LLM).
@@ -117,9 +157,9 @@ def build_graph() -> StateGraph:
     graph.add_node("analyst_router", analyst_router)
 
     # Analysts (fan-out targets — run in parallel)
-    graph.add_node("fundamentals", fundamentals_node)
-    graph.add_node("sentiment", sentiment_node)
-    graph.add_node("technicals", technicals_node)
+    graph.add_node("fundamentals", _analyst_or_drop("fundamentals", fundamentals_node))
+    graph.add_node("sentiment", _analyst_or_drop("sentiment", sentiment_node))
+    graph.add_node("technicals", _analyst_or_drop("technicals", technicals_node))
 
     # Multi-horizon forecast (P17) — runs after analysts, before debate
     graph.add_node("forecast", forecast_node)
@@ -134,7 +174,7 @@ def build_graph() -> StateGraph:
     graph.add_node("bear", bear_node)
 
     # Blind judge (U1) — scores debate transcript with side labels hidden
-    graph.add_node("judge", judge_node)
+    graph.add_node("judge", _judge_or_skip)
 
     # Risk & Decision
     graph.add_node("risk_manager", risk_manager_node)
@@ -214,6 +254,21 @@ def compile_graph():
     return compiled
 
 
+def _initial_portfolio(as_of_date: str) -> dict:
+    """Live runs see the real book; a past date starts from an empty default
+    book so a backtest never conditions on today's positions."""
+    from argos.market_calendar import is_live_as_of
+    try:
+        from argos.market import current_market
+        market = current_market()
+    except Exception:  # noqa: BLE001
+        market = "nasdaq"
+    if is_live_as_of(as_of_date, market):
+        return load_portfolio().to_risk_context()
+    from argos.portfolio.state import PortfolioSnapshot
+    return PortfolioSnapshot().to_risk_context()
+
+
 def create_initial_state(
     ticker: str,
     as_of_date: str,
@@ -242,7 +297,7 @@ def create_initial_state(
         risk_verdict=None,
         final_decision=None,
         analyst_prompts={},
-        portfolio_state=load_portfolio().to_risk_context(),
+        portfolio_state=_initial_portfolio(as_of_date),
         run_id=str(uuid.uuid4()),
         errors=[],
     )

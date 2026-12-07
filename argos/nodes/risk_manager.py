@@ -52,9 +52,20 @@ def _rules_verdict(state: FuseState) -> dict:
     """Deterministic first vote + size from the zero-LLM trade plan."""
     from argos.plan import build_plan
     from argos.positions.service import get_settings
-    settings = get_settings()
+    if _is_backtest(state):
+        # Past dates must not see today's account or open positions: size
+        # against a fixed default account with an empty book (recorded below).
+        from argos.positions.models import Settings
+        settings = Settings()
+        eq0 = float(settings.equity)
+        plan_kw = {"book": {"sizing_equity": eq0, "cash_estimate": eq0,
+                            "remaining_risk_budget": settings.max_open_risk_pct * eq0},
+                   "open_positions": []}
+    else:
+        settings = get_settings()
+        plan_kw = {}
     try:
-        plan = build_plan(state["ticker"], settings, as_of=state["as_of_date"])
+        plan = build_plan(state["ticker"], settings, as_of=state["as_of_date"], **plan_kw)
     except Exception as e:  # noqa: BLE001
         return {"veto": False, "max_position_size": 0.0, "mode": "rules",
                 "reasoning": f"Rule-based risk: trade plan unavailable ({e}); no size approved.",
@@ -74,7 +85,33 @@ def _rules_verdict(state: FuseState) -> dict:
     )
     return {"veto": veto, "max_position_size": 0.0 if veto else round(size, 4),
             "reasoning": reasoning, "risk_factors": factors, "mode": "rules",
-            "plan_id": plan.get("plan_id") or plan.get("id")}
+            "plan_id": plan.get("plan_id") or plan.get("id"),
+            "account": "experiment_default" if plan_kw else "live_settings"}
+
+
+def _market() -> str:
+    try:
+        from argos.market import current_market
+        return current_market()
+    except Exception:  # noqa: BLE001
+        return "nasdaq"
+
+
+def _is_backtest(state) -> bool:
+    """A run dated before the live session: every input must be as-of that date."""
+    from argos.market_calendar import is_live_as_of
+    return not is_live_as_of(state.get("as_of_date"), _market())
+
+
+def _us_regime(as_of: str) -> dict | None:
+    """Causal US regime (SPY trend, VIX percentile, sector breadth) as of the
+    decision date — argos.regime uses only bars up to `as_of`."""
+    try:
+        from argos.regime import current_regime as us_regime
+        r = us_regime(as_of)
+        return r if r.get("ok") else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def risk_manager_node(state: FuseState) -> dict:
@@ -258,13 +295,27 @@ def _compute_rule_votes(state: FuseState, llm_verdict: dict) -> list[dict]:
     # In risk_off regime, BUYs need 3/3 timeframe confluence. Any weaker
     # buy setup in risk_off = veto vote. SELLs are unimpeded (defensive
     # regime = short-friendly). Neutral/risk_on regimes never veto here.
+    # Source: US markets → causal argos.regime as of the decision date.
+    # Live NEPSE → macro_context (today's snapshot). A past NEPSE date has no
+    # causal regime source, so the vote abstains rather than read today.
     macro_veto = False
     macro_reason = "no macro data"
-    try:
-        from argos.data.macro_context import current_regime
-        regime, reasons = current_regime()
-    except Exception as e:  # noqa: BLE001
-        regime, reasons = ("neutral", [f"macro fetch failed: {e}"])
+    market = _market()
+    us = _us_regime(state.get("as_of_date", "")) if market == "nasdaq" else None
+    if market == "nasdaq":
+        if us:
+            regime = {"risk-off": "risk_off", "risk-on": "risk_on"}.get(us.get("label"), "neutral")
+            reasons = [f"US regime as of {us.get('bar_date')}"] + list(us.get("reasons") or [])
+        else:
+            regime, reasons = ("neutral", ["US regime unavailable for this date"])
+    elif _is_backtest(state):
+        regime, reasons = ("neutral", ["no causal NEPSE regime for a past date"])
+    else:
+        try:
+            from argos.data.macro_context import current_regime
+            regime, reasons = current_regime()
+        except Exception as e:  # noqa: BLE001
+            regime, reasons = ("neutral", [f"macro fetch failed: {e}"])
     net_bias_val = (snap.get("net_bias_score") or 0.0) if snap else 0.0
     if regime == "risk_off" and net_bias_val > 0:
         n_bull_tf = (confluence or {}).get("n_bullish", 0)
@@ -286,20 +337,42 @@ def _compute_rule_votes(state: FuseState, llm_verdict: dict) -> list[dict]:
     # Pull today's live NEPSE breadth. If A/D ratio < 0.3 (broad-market
     # rout) AND we're proposing a BUY without strong confluence, veto.
     # Mirror for very positive breadth + SELL.
-    try:
-        from argos.data.nepse_api import market_breadth
-        breadth = market_breadth()
-    except Exception:
-        breadth = None
+    # US markets: sector breadth (# of the 11 SPDR sectors above SMA50) from
+    # the same causal regime payload — hostile to a BUY at ≤ BREADTH_OFF (the
+    # regime's own risk-off threshold), to a SELL at the mirror image
+    # (≥ n − BREADTH_OFF). NEPSE: live A/D ratio, live runs only.
     ts = state.get("technicals_signal") or {}
     snap = ts.get("indicator_snapshot") or {}
     confluence = snap.get("confluence") or {}
     n_bull_tf = confluence.get("n_bullish", 0)
     n_bear_tf = confluence.get("n_bearish", 0)
-    ad_ratio = (breadth or {}).get("advance_decline_ratio")
     net_bias = snap.get("net_bias_score") or 0.0
     breadth_veto = False
     breadth_reason = "no breadth data"
+    breadth = None
+    ad_ratio = None
+    if market == "nasdaq":
+        b = (us or {}).get("breadth") or {}
+        above, of = b.get("above_sma50"), b.get("of")
+        if above is not None and of:
+            from argos.regime import BREADTH_OFF
+            if net_bias > 0 and above <= BREADTH_OFF and n_bull_tf < 3:
+                breadth_veto = True
+                breadth_reason = f"{above}/{of} sectors above SMA50, hostile to BUY (bull_tf {n_bull_tf}/3)"
+            elif net_bias < 0 and above >= of - BREADTH_OFF and n_bear_tf < 3:
+                breadth_veto = True
+                breadth_reason = f"{above}/{of} sectors above SMA50, hostile to SELL (bear_tf {n_bear_tf}/3)"
+            else:
+                breadth_reason = f"{above}/{of} sectors above SMA50, not hostile"
+    elif not _is_backtest(state):
+        try:
+            from argos.data.nepse_api import market_breadth
+            breadth = market_breadth()
+        except Exception:
+            breadth = None
+        ad_ratio = (breadth or {}).get("advance_decline_ratio")
+    else:
+        breadth_reason = "no causal NEPSE breadth for a past date"
     if ad_ratio is not None:
         # If proposing a BUY (net_bias>0) in broad rout AND < 3/3 TF confluence, veto
         if net_bias > 0 and ad_ratio < 0.3 and n_bull_tf < 3:

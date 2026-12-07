@@ -99,7 +99,10 @@ def _run_config(final_state: dict) -> dict:
         models, tok_cfg = {}, {}
     env = {k: os.environ.get(k) for k in (
         "MARKET", "PREGATE_ENABLED", "EDGE_GATE_ENABLED", "MAX_DEBATE_ROUNDS",
-        "KRONOS_CONTEXT_BARS", "LLM_CACHE_ENABLED", "DAILY_TOKEN_BUDGET")}
+        "KRONOS_CONTEXT_BARS", "LLM_CACHE_ENABLED", "DAILY_TOKEN_BUDGET",
+        "JUDGE_ENABLED", "DROP_ANALYST", "EXPERIMENT_PIN_MODELS",
+        "DEBATE_FIRST_SPEAKER", "DEBATE_SHOW_OPPONENT_CONFIDENCE",
+        "DEBATE_PROMPT_SET", "ENTITY_MASK")}
     return {
         "env": env,
         "max_debate_rounds": final_state.get("max_debate_rounds"),

@@ -5,9 +5,12 @@ calls each ≈ 6k API calls. First run costs money; re-runs (a bug fix,
 a new eval metric, a re-scoring) should cost near zero. This cache
 memoizes the LLM response keyed on the exact call payload.
 
-Key = SHA-256 of (agent, provider/model, structured-output schema name,
-prompt content). Provider is included in the key so a fallback to a
-different provider on re-run gets its own cache slot, not the primary's.
+Key = SHA-256 of (agent, primary provider/model, structured-output schema
+name, prompt content, generation signature — temperature, thinking level,
+output cap). The label in the key is the agent's PRIMARY model; the provider
+that actually answered is stored in the `label` column, so a fallback answer
+is auditable (run experiments with EXPERIMENT_PIN_MODELS=1 to forbid
+cross-model fallbacks altogether).
 
 Enable/disable with env: LLM_CACHE_ENABLED=1 (default on).
 Path via env: LLM_CACHE_PATH (default: logs/llm_cache.sqlite).
@@ -85,7 +88,8 @@ def _stringify_messages(messages: Any) -> str:
 
 
 def _hash_key(cache_key: tuple) -> str:
-    agent, label, messages, schema_name = cache_key
+    agent, label, messages, schema_name = cache_key[:4]
+    gen = cache_key[4] if len(cache_key) > 4 else ""
     h = hashlib.sha256()
     h.update(agent.encode("utf-8"))
     h.update(b"\x00")
@@ -94,6 +98,9 @@ def _hash_key(cache_key: tuple) -> str:
     h.update(schema_name.encode("utf-8"))
     h.update(b"\x00")
     h.update(_stringify_messages(messages).encode("utf-8"))
+    if gen:
+        h.update(b"\x00")
+        h.update(gen.encode("utf-8"))
     return h.hexdigest()
 
 
@@ -115,13 +122,14 @@ def cache_get(cache_key: tuple) -> Optional[dict]:
         return None
 
 
-def cache_put(cache_key: tuple, payload: Any) -> None:
+def cache_put(cache_key: tuple, payload: Any, answered_by: Optional[str] = None) -> None:
     if not is_enabled():
         return
     try:
         conn = _connect()
         key = _hash_key(cache_key)
-        agent, label, _messages, schema_name = cache_key
+        agent, label, _messages, schema_name = cache_key[:4]
+        label = answered_by or label
         # payload must be JSON-serializable — the FallbackLLM caller passes
         # a dict from pydantic .model_dump(), which is safe.
         payload_json = json.dumps(payload, default=str, sort_keys=True)
