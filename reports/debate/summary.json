@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T06:02:30+00:00",
+  "generated_at": "2026-12-07T06:33:52+00:00",
   "universe": "nasdaq_focus",
   "tickers": [
     "NVDA",
@@ -299,6 +299,16 @@
       ]
     },
     "ties": 0,
+    "longer_argument_wins": {
+      "k": 137,
+      "n": 209,
+      "p": 0.6555023923444976,
+      "ci95": [
+        0.588791817142809,
+        0.7165996100969787
+      ]
+    },
+    "median_length_ratio": 1.0770053475935828,
     "by_order": {
       "A=bear \u2192 winner A": 63,
       "A=bear \u2192 winner B": 56,

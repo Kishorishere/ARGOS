@@ -199,7 +199,8 @@ def q2_asymmetry(recs: list[dict]) -> dict:
 # ── Q3 judge biases ──────────────────────────────────────────────────────────
 
 def q3_judge_bias(recs: list[dict]) -> dict:
-    a_wins = n_ab = bull_wins = n_side = follows = n_follow = ties = 0
+    a_wins = n_ab = bull_wins = n_side = follows = n_follow = ties = n_len = longer_wins = 0
+    len_ratio: list[float] = []
     by_order = Counter()
     for r in recs:
         j = r.get("judge_verdict") or {}
@@ -219,8 +220,18 @@ def q3_judge_bias(recs: list[dict]) -> dict:
             if b is not None and s is not None and b != s:
                 n_follow += 1
                 follows += (side == "bull") == (b > s)
+            # verbosity: length of the argument text exactly as the judge saw it
+            from argos.nodes.judge import _fmt_arg
+            lb = len(_fmt_arg((r.get("debate") or {}).get("bull") or {}))
+            ls = len(_fmt_arg((r.get("debate") or {}).get("bear") or {}))
+            if lb != ls:
+                n_len += 1
+                longer_wins += side == ("bull" if lb > ls else "bear")
+                len_ratio.append(max(lb, ls) / max(min(lb, ls), 1))
     return {"a_wins": rate(a_wins, n_ab), "bull_wins": rate(bull_wins, n_side),
             "follows_more_confident_debater": rate(follows, n_follow), "ties": ties,
+            "longer_argument_wins": rate(longer_wins, n_len),
+            "median_length_ratio": float(np.median(len_ratio)) if len_ratio else None,
             "by_order": {f"{k[0]} → winner {k[1]}": v for k, v in sorted(by_order.items())}}
 
 
@@ -477,7 +488,13 @@ def render(res: dict) -> str:
           "The A/B order is randomized per decision, so with no position bias P(A wins) ≈ 50 %.", "",
           f"- **P(Argument A wins): {_p(q3['a_wins'])}**",
           f"- P(bull wins): {_p(q3['bull_wins'])}",
-          f"- Judge picks the debater who reported higher confidence: {_p(q3['follows_more_confident_debater'])}",
+          f"- Judge picks the debater who reported higher confidence: {_p(q3['follows_more_confident_debater'])}. "
+          "The judge never sees the debaters' confidence numbers (argos/nodes/judge.py `_fmt_arg` passes only "
+          "evidence, reasoning and evidence summary), so this is agreement between two readings of the same "
+          "evidence, not copying.",
+          f"- **Verbosity: the longer argument (as shown to the judge) wins {_p(q3['longer_argument_wins'])}**, with a "
+          f"median length ratio of only {q3['median_length_ratio']:.2f}. Correlational — a longer argument may "
+          "also carry more evidence; E2 (length-matched re-judging) tests it causally.",
           f"- Ties: {q3['ties']}", "", "| order → verdict | n |", "|---|---:|"]
     L += [f"| {k} | {v} |" for k, v in q3["by_order"].items()]
 

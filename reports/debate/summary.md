@@ -1,6 +1,6 @@
 # What does the multi-agent debate do? (zero-token study of the journals)
 
-Generated 2026-12-07T06:02:30+00:00 · universe `nasdaq_focus` · tickers NVDA, TSLA, ORCL, KO · n = 212 decisions · dates 2024-01-02 → 2024-12-31 · models: openai/gpt-4o, openai/gpt-4o-mini · argos versions: 55e0a05.
+Generated 2026-12-07T06:33:52+00:00 · universe `nasdaq_focus` · tickers NVDA, TSLA, ORCL, KO · n = 212 decisions · dates 2024-01-02 → 2024-12-31 · models: openai/gpt-4o, openai/gpt-4o-mini · argos versions: 55e0a05.
 
 Every rate has a Wilson 95% CI; every mean a bootstrap 95% CI. Produced by `scripts/debate_analysis.py`; no LLM was called.
 
@@ -29,7 +29,8 @@ The A/B order is randomized per decision, so with no position bias P(A wins) ≈
 
 - **P(Argument A wins): 124/212 (58%, CI 52%–65%)**
 - P(bull wins): 117/212 (55%, CI 48%–62%)
-- Judge picks the debater who reported higher confidence: 178/209 (85%, CI 80%–89%)
+- Judge picks the debater who reported higher confidence: 178/209 (85%, CI 80%–89%). The judge never sees the debaters' confidence numbers (argos/nodes/judge.py `_fmt_arg` passes only evidence, reasoning and evidence summary), so this is agreement between two readings of the same evidence, not copying.
+- **Verbosity: the longer argument (as shown to the judge) wins 137/209 (66%, CI 59%–72%)**, with a median length ratio of only 1.08. Correlational — a longer argument may also carry more evidence; E2 (length-matched re-judging) tests it causally.
 - Ties: 0
 
 | order → verdict | n |
