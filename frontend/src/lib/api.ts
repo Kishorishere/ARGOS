@@ -6,6 +6,7 @@ import type {
   SummaryResponse,
   SystemStatus,
 } from "../types/api";
+import type { ExplainNarrative, ExplainResponse, MarketExplain } from "../types/explain";
 import type {
   AbstentionResponse,
   AnalogResponse,
@@ -261,6 +262,12 @@ export const api = {
         return res.json() as Promise<{ tickers: string[] }>;
       },
     ),
+
+  // ── Why is it moving? (0 tokens) + optional one-call narrative ────────
+  explain: (ticker: string) => get<ExplainResponse>(`/api/explain/${encodeURIComponent(ticker)}`),
+  explainMarket: () => get<MarketExplain>("/api/explain/market"),
+  narrate: (ticker: string) =>
+    post<ExplainNarrative>(`/api/explain/${encodeURIComponent(ticker)}/narrate`, {}),
 
   // ── Analog setups / forward ledger / cost estimate ─────────────────────
   analog: (ticker: string, k = 30) =>

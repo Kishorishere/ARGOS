@@ -279,3 +279,14 @@ class BriefSummary(BaseModel):
     bullets: list[str] = Field(max_length=5, description="≤5 short bullets, most urgent first")
     confidence: float = Field(ge=0.0, le=1.0, description="Confidence the bullets faithfully reflect the JSON")
     reasoning: str = Field(description="One sentence on what was prioritized and why")
+
+
+class ExplainNarrative(BaseModel):
+    """Plain-language reading of the deterministic move attribution
+    (argos.explain). It may only restate the JSON it is given and must cite
+    headlines as [N#]; it never forecasts or recommends."""
+
+    bullets: list[str] = Field(max_length=4, description="≤4 bullets, each under 30 words")
+    unexplained: bool = Field(description="True if no dated catalyst matches the stock-specific move")
+    confidence: float = Field(ge=0.0, le=1.0, description="Confidence the bullets faithfully reflect the JSON")
+    reasoning: str = Field(description="One sentence on how the attribution was read")

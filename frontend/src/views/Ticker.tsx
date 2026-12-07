@@ -16,6 +16,7 @@ import OwnershipPanel from "../components/panels/OwnershipPanel";
 import JournalDrawer from "../components/JournalDrawer";
 import AnalogCard from "../components/AnalogCard";
 import TradePlanCard from "../components/TradePlanCard";
+import WhyMovingCard from "../components/WhyMovingCard";
 import type { ChartLevel } from "../types/plan";
 
 type PanelFocus = "fundamentals" | "sentiment" | "technicals" | "risk";
@@ -131,6 +132,11 @@ export default function Ticker() {
       {/* Band 1 — chart */}
       <div className="p-4">
         <Chart ticker={ticker} levels={levels} />
+      </div>
+
+      {/* Band 1.05 — why is it moving (zero LLM): market / sector / own split + catalysts. */}
+      <div className="px-4 pb-3">
+        <WhyMovingCard ticker={ticker} />
       </div>
 
       {/* Band 1.1 — trade plan (zero LLM): size, stop, target, warnings. */}

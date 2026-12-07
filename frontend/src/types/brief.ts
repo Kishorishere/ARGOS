@@ -115,6 +115,12 @@ export interface Brief {
     earnings_inside_holds: { ticker: string; kind: string; earnings: string; sessions_away: number }[];
   };
   watchlist: BriefWatchRow[];
+  /** "why things moved" — argos/explain.py, 0 tokens; null when BRIEF_MOVES=0 */
+  moves?: {
+    market: { summary?: string; leaders?: string[]; laggards?: string[]; error?: string } | null;
+    tickers: { ticker: string; line?: string; own_z?: number | null; own_label?: string | null;
+               total_pct?: number | null; error?: string }[];
+  } | null;
   scoreboard: {
     n_total?: number;
     n_scored?: number;

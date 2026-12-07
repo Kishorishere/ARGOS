@@ -240,6 +240,34 @@ export default function Brief() {
         </Panel>
       </div>
 
+      <Panel
+        title="why things moved"
+        right={<span className="label-micro text-faint">market · sector · own split · 0 tokens</span>}
+      >
+        <div className="min-h-[96px] space-y-1 px-3 py-3 text-[12px]">
+          {!b ? (
+            <Skeleton h="h-[72px]" />
+          ) : !b.moves ? (
+            <div className="text-faint">move attribution is off (BRIEF_MOVES=0).</div>
+          ) : (
+            <>
+              {b.moves.market?.summary && <div className="text-ink">{b.moves.market.summary}</div>}
+              {b.moves.tickers.length === 0 && <div className="text-faint">no held or watched tickers.</div>}
+              <ul className="space-y-0.5 tabular-nums">
+                {b.moves.tickers.map((r) => (
+                  <li key={r.ticker} className="flex items-center gap-2">
+                    <Link to={`/t/${r.ticker}`} className="min-w-0 flex-1 truncate text-dim hover:text-ink">
+                      {r.line ?? `${r.ticker}: ${r.error ?? "unavailable"}`}
+                    </Link>
+                    {r.own_label === "unusual" && <Chip tone="amber">unusual own move</Chip>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </Panel>
+
       <Panel title="watchlist setups" right={<span className="label-micro text-faint">screens, not buy signals</span>}>
         <div className="min-h-[120px]">
           {!b ? (

@@ -105,6 +105,34 @@ def _scoreboard() -> dict:
         return {"error": str(e)}
 
 
+MOVES_MAX = 12
+
+
+def _moves(tickers: list[str], as_of: str) -> dict[str, Any]:
+    """Why each held / watched ticker moved (market vs sector vs own) — 0 tokens.
+    Errors are per ticker; the brief never fails because of this section."""
+    out: dict[str, Any] = {"market": None, "tickers": []}
+    try:
+        from argos.explain import explain_market
+        m = explain_market(as_of)
+        out["market"] = {"summary": m.get("summary"), "leaders": m.get("leaders"),
+                         "laggards": m.get("laggards"), "vix": m.get("vix")}
+    except Exception as e:  # noqa: BLE001
+        out["market"] = {"error": str(e)}
+    from argos.explain import explain, one_line
+    for t in tickers[:MOVES_MAX]:
+        try:
+            e = explain(t, as_of)
+            w1 = ((e.get("attribution") or {}).get("windows") or {}).get("1") or {}
+            out["tickers"].append({"ticker": t, "line": one_line(e), "own_z": w1.get("own_z"),
+                                   "own_label": w1.get("own_label"), "total_pct": w1.get("total_pct")})
+        except Exception as e:  # noqa: BLE001
+            out["tickers"].append({"ticker": t, "error": str(e)})
+    # largest stock-specific moves first — those are the ones worth reading
+    out["tickers"].sort(key=lambda r: -abs(r.get("own_z") or 0))
+    return out
+
+
 def build_brief(as_of: Optional[str] = None, persist_marks: bool = False) -> dict[str, Any]:
     from argos.market_calendar import last_completed_session, session_date
     from argos.positions.marking import mark_portfolio
@@ -169,6 +197,8 @@ def build_brief(as_of: Optional[str] = None, persist_marks: bool = False) -> dic
                        "reasons": (r.get("pregate") or {}).get("reasons") or [],
                        "error": r.get("error")} for r in scan],
         "scoreboard": _scoreboard(),
+        "moves": _moves(sorted({v["ticker"] for v in views} | set(wl)), as_of)
+        if os.environ.get("BRIEF_MOVES", "1").strip() not in ("0", "false", "no") else None,
         "disclaimer": "Risk management and screens, not forecasts. Setups are reasons to look, not to buy.",
         "duration_s": None,
     }
@@ -233,6 +263,15 @@ def render(brief: dict, new_alerts: Optional[list[dict]] = None, title: str = "A
         add("Watch:", "<b>Watch</b>")
         for a in med:
             add(f"• {a['message']}")
+    mv = brief.get("moves") or {}
+    if (mv.get("market") or {}).get("summary") or mv.get("tickers"):
+        add("")
+        add("Why things moved:", "<b>Why things moved</b>")
+        if (mv.get("market") or {}).get("summary"):
+            add(f"• {mv['market']['summary']}")
+        for r in (mv.get("tickers") or [])[:6]:
+            if r.get("line"):
+                add(f"• {r['line']}")
     add("")
     add(f"Book: {pos['n_open_real']} real / {pos['n_open_paper']} paper open · heat {_p(pos['heat_pct'])} "
         f"of {_p(pos['heat_cap_pct'])} cap · unrealized {_m(pos['unrealized_pnl'])} · "
