@@ -1,0 +1,648 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How one backtest decision is made</title><style>
+:root{--ink:#1d2730;--soft:#5a6772;--line:#d8dee3;--bg:#fff;--tint:#f3f6f8;--accent:#0b5f73}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Calibri,Carlito,"Segoe UI",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:40px 24px 80px}h1{font-size:2.1rem;line-height:1.2;margin:0 0 8px}h2{font-size:1.5rem;margin:56px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:1.2rem;margin:20px 0 0}.agent h3{margin:0}h4{font-size:1rem;margin:16px 0 4px;color:var(--accent)}p{margin:8px 0;max-width:76ch}ul,ol{margin:6px 0;padding-left:22px}li{margin:3px 0}a{color:var(--accent)}
+.meta{color:var(--soft);margin:2px 0 0}code{font-family:Consolas,monospace;font-size:.88em;background:var(--tint);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+nav a{margin-right:18px;display:inline-block}.scroll{overflow-x:auto;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:.93rem;line-height:1.4}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}thead th{background:var(--tint)}tbody th{font-weight:600}.matrix{min-width:980px;font-size:.86rem}.no{color:#6b7780}
+.flow{list-style:none;padding:0;margin:16px 0}.flow li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center;margin:0;padding-bottom:18px;position:relative}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:24px;bottom:0;height:18px;border-left:2px solid var(--accent)}.step{border:1px solid var(--line);border-radius:8px;padding:9px 14px;background:var(--tint)}
+.tag{float:right;font-size:.88rem;color:var(--accent);margin-left:12px}.exit{color:var(--soft);font-size:.95rem}.exit b{color:var(--ink)}
+.agent{border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.formula{background:var(--tint);border-radius:6px;padding:10px 14px;max-width:none}details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0}summary{cursor:pointer;font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--tint);padding:12px;border-radius:6px;font:13px/1.5 Consolas,monospace}
+@media(max-width:700px){.two,.flow li{grid-template-columns:minmax(0,1fr);gap:6px}main{padding:24px 16px 60px}}
+@media print{main{max-width:none;padding:0}.agent{break-inside:avoid}.matrix{min-width:0;font-size:.7rem}nav{display:none}}
+</style></head><body><main>
+<h1>How one backtest decision is made</h1>
+<p>What each agent in the Argos trading desk receives, what it does not receive, and how the final BUY or HOLD is reached. This describes the code as it stands on 17 December 2026, with US stocks and default settings. It does not cover results.</p>
+<nav><a href="#flow">Flow</a><a href="#who">Who sees what</a><a href="#agents">Each agent</a><a href="#decision">Final decision</a><a href="#trace">Real example</a><a href="#after">After the decision</a><a href="#timing">Dates of the inputs</a><a href="#switches">Settings</a><a href="#prompts">Exact prompts</a></nav>
+
+<h2 id="flow">The flow, start to end</h2>
+<p>A backtest takes one or more stocks and a list of past dates, by default every 5th weekday. Each date runs through the steps below from scratch. Nothing is carried from one date to the next. The right-hand column shows where a run can stop early.</p>
+<ol class="flow"><li><div class="step"><b>Load data</b><br>Daily price bars up to the decision date</div><div class="exit">No bars: an error record is written and the run moves to the next date</div></li><li><div class="step"><span class=tag>LLM</span><b>Exit manager</b><br>Only acts if the account already holds the stock</div><div class="exit">Can end in SELL. In a backtest the account is empty, so it does nothing</div></li><li><div class="step"><span class=tag>Rules</span><b>Pre-gate</b><br>Is anything notable today?</div><div class="exit">No: <b>HOLD</b>, no agent runs</div></li><li><div class="step"><span class=tag>Mixed</span><b>Three analysts, in parallel</b><br>Fundamentals (LLM), Sentiment (LLM), Technicals (rules, includes the Kronos call)</div></li><li><div class="step"><span class=tag>Formula</span><b>Forecast</b><br>1-day, 1-week and 1-month probabilities and ranges</div></li><li><div class="step"><span class=tag>LLM</span><b>Edge gate</b><br>Second check, off by default</div><div class="exit">If switched on and it says skip: <b>HOLD</b></div></li><li><div class="step"><span class=tag>LLM</span><b>Bull, then Bear</b><br>One round: Bull argues, Bear replies</div></li><li><div class="step"><span class=tag>LLM</span><b>Judge</b><br>Picks the better-supported argument, side labels removed</div></li><li><div class="step"><span class=tag>Rules</span><b>Risk manager</b><br>Sets the maximum size and takes 7 yes/no votes</div><div class="exit">3 or more veto votes: <b>HOLD</b></div></li><li><div class="step"><span class=tag>LLM</span><b>Portfolio manager</b><br>Chooses the action and writes the exit plan</div><div class="exit">Can choose <b>HOLD</b></div></li><li><div class="step"><span class=tag>Formula</span><b>Position size</b><br>A formula replaces the size the portfolio manager wrote</div><div class="exit">Can come out as 0 on a BUY</div></li><li><div class="step"><b>Journal</b><br>Everything above is saved, including the exact prompts</div></li></ol>
+<p>The full path uses 6 LLM calls: fundamentals, sentiment, bull, bear, judge and portfolio manager. All use the same model, set in <code>.env</code> (currently <code>gpt-6-luna</code>). The order is defined in <code>argos/graph.py:139</code>.</p>
+
+<h2 id="who">Who sees what</h2>
+<p>Default settings. “Only if quoted” means the agent sees it only when the Bull or Bear wrote it into their argument.</p>
+<div class="scroll"><table class="matrix"><thead><tr><th>Information</th><th>Fundamentals</th><th>Sentiment</th><th>Technicals</th><th>Bull / Bear</th><th>Judge</th><th>Risk manager</th><th>Portfolio manager</th></tr></thead><tbody><tr><th scope="row">Daily price bars</th><td>Last close only</td><td><span class="no">No</span></td><td>Yes, about 600 calendar days</td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Yes, loads its own copy</td><td><span class="no">No</span></td></tr><tr><th scope="row">Indicator values</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Calculates them</td><td>Full daily list</td><td>Only if quoted</td><td>Net bias, volatility state, ATR, support and resistance</td><td>Six numbers: RSI, MACD histogram, ADX, ATR%, 20-day volatility, net bias</td></tr><tr><th scope="row">Weekly and monthly charts</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Calculates them</td><td>One combined score</td><td>Only if quoted</td><td>Count of bullish and bearish timeframes</td><td>One combined score, inside the technicals text</td></tr><tr><th scope="row">Company filing figures</th><td>Yes</td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Yes</td><td>Only if quoted</td><td><span class="no">No</span></td><td>Analyst's summary only</td></tr><tr><th scope="row">News headlines</th><td><span class="no">No</span></td><td>Up to 12, with short summaries</td><td><span class="no">No</span></td><td>Up to 8, titles and dates only</td><td>Only if quoted</td><td><span class="no">No</span></td><td>Analyst's summary only</td></tr><tr><th scope="row">Kronos price forecast</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Direction score only</td><td>10-day path, % move, uncertainty</td><td>Only if quoted</td><td><span class="no">No</span></td><td>Indirectly, through the forecast table and other agents' text</td></tr><tr><th scope="row">1-day / 1-week / 1-month forecast</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Yes</td></tr><tr><th scope="row">Analysts' verdicts</th><td>Own</td><td>Own</td><td>Own</td><td>All three, in full</td><td>Only if quoted</td><td><span class="no">No</span></td><td>Short digest of all three</td></tr><tr><th scope="row">Bull's and Bear's arguments</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Bear sees Bull's in full. Bull does not see Bear's (one round)</td><td>Both, without confidence, position or rebuttal</td><td>The two confidence numbers only</td><td>Shortened versions, with confidence</td></tr><tr><th scope="row">Judge's verdict</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Own</td><td><span class="no">No</span></td><td>Yes, in full</td></tr><tr><th scope="row">Market state (SPY, VIX, sectors)</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Yes</td><td><span class="no">No</span></td></tr><tr><th scope="row">Next earnings date</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Yes</td><td><span class="no">No</span></td></tr><tr><th scope="row">Account and open positions</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>Yes; a default empty account in a backtest</td><td>Told it holds nothing, plus the maximum size</td></tr><tr><th scope="row">Intended holding period</th><td>Prompt says 1 to 4 weeks</td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td>20 sessions</td><td>5 trading days</td></tr><tr><th scope="row">Past decisions and their results</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td></tr></tbody></table></div>
+
+<h2 id="agents">Each agent in order</h2>
+<section class="agent" id="s1"><h3>1. Exit manager</h3><p class="meta">LLM, only when a position is open &middot; <code>argos/nodes/exit_manager.py:45</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>Entry price, quantity, current price, unrealised profit or loss</li><li>The daily indicator list</li><li>Kronos fields, which are empty at this point because Kronos is called later</li></ul></div><div><h4>Does not get</h4><ul><li>News, filings, the other agents</li><li>The original reason for the trade</li></ul></div></div>
+<h4>What it does</h4><p>Chooses hold, exit now, tighten the stop, or move the stop to the entry price. In a standard backtest every date starts with an empty account, so this step returns nothing.</p><h4>Passes on</h4><p>“Exit now” ends the run with SELL. Anything else continues to the pre-gate.</p></section><section class="agent" id="s2"><h3>2. Pre-gate</h3><p class="meta">Rules, on by default &middot; <code>argos/nodes/pregate.py:82</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>Daily bars and the indicators calculated from them</li><li>Trigger checks: technical events, scheduled earnings, Finnhub news</li></ul></div><div><h4>Does not get</h4><ul><li>Any agent's view</li><li>The Kronos forecast</li></ul></div></div>
+<h4>What it does</h4><p>The committee runs if at least one of these is true:</p><ul><li>the net indicator bias is +2.0 or more, or &minus;2.0 or less</li><li>RSI(14) is 30 or lower, or 70 or higher</li><li>volume is 2 or more standard deviations above its 20-day average</li><li>the close is 2 or more standard deviations from its 20-day average</li><li>a technical, earnings or news trigger fired</li><li>a position is open, the caller forced a run, or there are no bars</li></ul><p>It also records a move-size forecast. With default settings that number goes to the journal only.</p><h4>Passes on</h4><p>Proceed, or HOLD with confidence 0 and size 0.</p></section><section class="agent" id="s3"><h3>3. Fundamentals analyst</h3><p class="meta">LLM &middot; <code>argos/nodes/fundamentals.py:71</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>SEC figures from filings made on or before the decision date: revenue, net income, EPS, margins, free cash flow, debt, equity, cash</li><li>P/E calculated from the last close</li></ul></div><div><h4>Does not get</h4><ul><li>Price history, indicators, Kronos</li><li>News, guidance, analyst estimates</li><li>Sector or peer comparisons</li><li>The other agents' views</li></ul></div></div>
+<h4>What it does</h4><p>Told to use only the numbered lines it is given, to cite them, and to judge whether they support owning the stock for the next 1 to 4 weeks. With no filing data it returns neutral, confidence 0, without calling the model.</p><h4>Passes on</h4><p>Bullish, bearish or neutral; a confidence; up to 5 cited factors; a short reason.</p></section><section class="agent" id="s4"><h3>4. Sentiment analyst</h3><p class="meta">LLM &middot; <code>argos/nodes/sentiment.py:70</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>Finnhub headlines from the 7 days up to the decision date</li><li>For each: time, source, headline, summary cut to 220 characters</li><li>At most 12, after dropping items that don't name the company</li></ul></div><div><h4>Does not get</h4><ul><li>The full articles</li><li>Price, indicators, or how the stock reacted to each headline</li><li>Filings, Kronos</li><li>Social media</li><li>The other agents' views</li></ul></div></div>
+<h4>What it does</h4><p>Told to judge the news from that list only, cite headline IDs, weight recent items more and discount promotional ones. With no headlines it returns neutral, confidence 0, without calling the model.</p><h4>Passes on</h4><p>Same format as the fundamentals analyst.</p></section><section class="agent" id="s5"><h3>5. Technicals analyst and Kronos</h3><p class="meta">Rules by default (an LLM version exists) &middot; <code>argos/nodes/technicals.py:161, argos/nodes/technicals_rules.py:46</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>Daily bars for the last 600 calendar days</li><li>Momentum, trend, volatility, volume, support/resistance, candle and divergence indicators</li><li>The same indicators on weekly and monthly bars</li><li>Kronos: the last 64 daily bars are sent, and 5 sampled 10-day paths come back</li></ul></div><div><h4>Does not get</h4><ul><li>News, filings</li><li>Market index, sector or VIX</li><li>The other agents' views</li></ul></div></div>
+<h4>What it does</h4><p>Three numbers, each between &minus;1 and +1, are combined:</p><p class="formula">score = 0.55 &times; daily indicators + 0.30 &times; timeframe agreement + 0.15 &times; Kronos direction</p><p>Bullish at +0.15 or more, bearish at &minus;0.15 or less, otherwise neutral. Without Kronos the weights are 0.65 and 0.35.</p><p>Confidence is 0.35 + 0.6 &times; |score|, at most 0.75. The cap is 0.60 without Kronos and 0.50 when Kronos disagrees with the indicators. Neutral is always 0.30.</p><p>The Kronos direction score is the forecast 10-day move divided by 2%, limited to the range &minus;1 to +1. A forecast rise of 2% or more therefore always scores +1.</p><h4>Passes on</h4><p>The verdict, the full indicator list and the Kronos forecast.</p></section><section class="agent" id="s6"><h3>6. Forecast</h3><p class="meta">Formula &middot; <code>argos/nodes/forecast.py:384, argos/ensemble/sources.py:162</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>The indicator list, including weekly and monthly</li><li>Kronos direction, 1-to-3-day move and 5-to-10-day move</li></ul></div><div><h4>Does not get</h4><ul><li>The fundamentals and sentiment verdicts</li><li>The debate and the judge. The formula has weights for them, but they run later, so the values are empty</li><li>For US stocks: sector strength, market breadth, market state and fundamental scores, whose sources cover NEPSE only</li></ul></div></div>
+<h4>What it does</h4><p>For each horizon:</p><ol><li>A set of fixed-weight rules gives one probability of a rise.</li><li>A second fixed-weight sum of signals gives another.</li><li>They are blended, 40% the first and 60% the second.</li><li>The blend passes through a calibration table, which maps it to a level between 0.327 and 0.625. Most inputs land on one of a few flat steps.</li></ol><p>The calibration table was fitted on 197 samples with a 45.7% rise rate. The code that fits it reads cached NEPSE prices. The saved file does not record which stocks or dates were used.</p><p>The expected move and its range are calculated separately. The 1-week expected move is the Kronos 5-to-10-day move when there is one; the range is that plus or minus 1.2 &times; ATR% &times; &radic;5.</p><h4>Passes on</h4><p>A three-row table. Only the portfolio manager reads it (and the edge gate, if on).</p></section><section class="agent" id="s7"><h3>7. Edge gate</h3><p class="meta">LLM, off by default &middot; <code>argos/nodes/edge_gate.py:123</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>Each analyst's verdict and top 3 factors</li><li>Summary indicator scores, the forecast table, 20-day price range</li></ul></div><div><h4>Does not get</h4><ul><li>Headlines, filing figures</li><li>Account, market state</li></ul></div></div>
+<h4>What it does</h4><p>Decides whether the debate is worth running. When off, it passes everything through. If it fails, it also passes everything through.</p><h4>Passes on</h4><p>Proceed, or HOLD with size 0.</p></section><section class="agent" id="s8"><h3>8. Bull advocate</h3><p class="meta">LLM &middot; <code>argos/nodes/debate.py:412, message built at :205 to :310</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>All three analyst verdicts with reasons</li><li>The filing figures</li><li>Up to 8 headlines, titles and dates</li><li>The full daily indicator list</li><li>Kronos: 10 forecast closes, % move, uncertainty</li></ul></div><div><h4>Does not get</h4><ul><li>The forecast table</li><li>The weekly and monthly indicator lists</li><li>Market state, earnings date, account</li><li>The holding period</li><li>The Bear's argument (with the default single round)</li></ul></div></div>
+<h4>What it does</h4><p>Told to argue for buying only as far as the evidence supports it, and to give low confidence when the case is weak.</p><h4>Passes on</h4><p>Position “buy”, strongest evidence, rebuttal, confidence, reasoning, evidence summary.</p></section><section class="agent" id="s9"><h3>9. Bear advocate</h3><p class="meta">LLM &middot; <code>argos/nodes/debate.py:412, message built at :313</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>Everything the Bull got</li><li>The Bull's full argument, including its confidence</li></ul></div><div><h4>Does not get</h4><ul><li>The forecast table</li><li>The weekly and monthly indicator lists</li><li>Market state, earnings date, account</li><li>The holding period</li></ul></div></div>
+<h4>What it does</h4><p>Told to answer the Bull's specific points and argue for selling only as far as the evidence supports it. It always speaks second. With <code>MAX_DEBATE_ROUNDS</code> above 1 the Bull then replies, and so on.</p><h4>Passes on</h4><p>Position “sell”, in the same format.</p></section><section class="agent" id="s10"><h3>10. Judge</h3><p class="meta">LLM &middot; <code>argos/nodes/judge.py:139</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>The ticker and date</li><li>Two arguments called A and B, each with strongest evidence, reasoning and evidence summary</li></ul></div><div><h4>Does not get</h4><ul><li>Which side is which, as a label. The wording of the arguments is not edited</li><li>Each side's confidence, position and rebuttal</li><li>The analysts' reports, indicators, headlines or filings, except where a debater quotes them</li><li>The forecast table</li></ul></div></div>
+<h4>What it does</h4><p>Names the argument with the stronger evidence, or a tie. Which side becomes A is fixed by the ticker and date. The code then maps A or B back to Bull or Bear.</p><h4>Passes on</h4><p>Winner, confidence, reason, deciding factor.</p></section><section class="agent" id="s11"><h3>11. Risk manager</h3><p class="meta">Rules by default (an LLM version exists) &middot; <code>argos/nodes/risk_manager.py:51, :271</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>Price bars, ATR, support and resistance</li><li>A default $10,000 account with no positions (in a backtest)</li><li>Next earnings date</li><li>The Bull's and Bear's confidence numbers</li><li>Net bias, volatility state, number of bullish and bearish timeframes</li><li>SPY trend, VIX and sector breadth on the decision date</li></ul></div><div><h4>Does not get</h4><ul><li>What the Bull and Bear wrote</li><li>The judge's verdict</li><li>The fundamentals and sentiment verdicts</li><li>The forecast table and Kronos</li></ul></div></div>
+<h4>What it does</h4><p><b>Maximum size.</b> Stop = 2 &times; ATR below the last close. Shares = 1% of the account divided by the stop distance, limited by cash, by 30% per sector and by 6% total open risk.</p><p><b>Seven votes.</b> Three or more vetoes block the trade:</p><div class="scroll"><table class=""><thead><tr><th>Vote</th><th>Vetoes when</th></tr></thead><tbody><tr><th scope="row">Trade plan</th><td>The plan comes to 0 shares, or earnings fall inside the 20-session hold</td></tr><tr><th scope="row">Mixed debate</th><td>Both confidences are under 0.50; or they are less than 0.15 apart and neither reaches 0.65</td></tr><tr><th scope="row">Volatility</th><td>Volatility is high and the net bias is between &minus;2 and +2</td></tr><tr><th scope="row">Sector limit</th><td>The stock is already held and its sector is over 30% of the account. With an empty account this is never true</td></tr><tr><th scope="row">Market state</th><td>Risk-off, net bias positive, and fewer than 3 of 3 timeframes bullish</td></tr><tr><th scope="row">Market breadth</th><td>3 or fewer of the 11 sectors are above their 50-day average, net bias is positive, and fewer than 3 of 3 timeframes are bullish. The mirror case (8 or more sectors, negative bias) also counts</td></tr><tr><th scope="row">Corporate action</th><td>One is due within 3 days. This vote blocks on its own. Its calendar covers NEPSE only</td></tr></tbody></table></div><p>If the trade plan vetoes but fewer than three votes agree, the trade is not blocked, but the maximum size is 0.</p><h4>Passes on</h4><p>Veto or not, the maximum size, the list of votes.</p></section><section class="agent" id="s12"><h3>12. Portfolio manager</h3><p class="meta">LLM &middot; <code>argos/nodes/portfolio_manager.py:202</code></p>
+<div class="two"><div><h4>Gets</h4><ul><li>A short digest of each analyst: verdict, confidence, 3 factors, reason cut to 280 characters</li><li>Six indicator numbers</li><li>Bull and Bear, shortened, with confidence</li><li>The judge's full verdict, labelled “weight this heavily”</li><li>The forecast table</li><li>Suggested stop, target, trailing stop and time limit</li><li>The maximum size and the risk manager's reason</li></ul></div><div><h4>Does not get</h4><ul><li>The headlines and filing figures themselves</li><li>The full indicator list</li><li>The seven risk votes</li><li>Market state, earnings date (unless earnings triggered the trade-plan veto)</li><li>Past decisions and results</li></ul></div></div>
+<h4>What it does</h4><p>Covered in <a href="#decision">How the final decision is made</a>.</p><h4>Passes on</h4><p>Action, confidence, size, reasons, exit plan.</p></section>
+
+<h2 id="decision">How the final decision is made</h2>
+<h3>1. The action</h3>
+<p>If the risk manager did not block the trade, the portfolio manager LLM chooses. No formula turns the agents' votes into an action. Its instructions are:</p>
+<ul><li>It holds no position, so the valid answers are “buy” or “hold”. It is told not to output “sell”. The output format still accepts “sell”, and the code does not change it if it appears.</li>
+<li>Give most weight to the forecast row closest to the holding period, which is 1 week by default.</li>
+<li>If the judge disagrees with the more confident debater, lower confidence and lean towards the judge.</li>
+<li>Hold unless this is true: confidence &times; target &gt; (1 &minus; confidence) &times; stop + trading cost. The LLM does this check itself; the code does not repeat it.</li></ul>
+<h3>2. The size</h3>
+<p>The LLM writes a size, and the code replaces it (<code>argos/portfolio/sizing.py:101</code>):</p>
+<p class="formula">size = smaller of (risk size, Kelly limit) &times; conviction, then capped by the risk manager's maximum and by 25%</p>
+<ul><li><b>Risk size:</b> 1% of the account divided by the stop distance (2 &times; ATR).</li>
+<li><b>Daily edge, in %:</b> 0.1 &times; net indicator bias + 0.3 &times; Kronos direction + 0.5 &times; Kronos 1-to-3-day move. Without Kronos, only the first term.</li>
+<li><b>Kelly limit:</b> a quarter of edge divided by variance. If the edge points against the action, this is 0 and so is the size.</li>
+<li><b>Conviction:</b> the geometric mean of three numbers: the net bias (out of 5), agreement between Bull, Bear and judge, and the strength of the Kronos direction. Each has a minimum of 0.05.</li></ul>
+<p>The fundamentals and sentiment verdicts are not direct inputs to the size. They affect it only through the Bull, Bear and judge confidences.</p>
+<h3>3. The exit plan</h3>
+<p>The LLM is given the values to use: stop 2 &times; ATR, target twice the stop, trailing stop 3 &times; ATR, time limit 20 sessions. The code fills in any that are missing.</p>
+<h3>Every way a run ends without a position</h3>
+<div class="scroll"><table class=""><thead><tr><th>Where</th><th>Condition</th><th>Recorded as</th></tr></thead><tbody><tr><th scope="row">Pre-gate</th><td>Nothing notable today</td><td>HOLD, confidence 0</td></tr><tr><th scope="row">Edge gate (if on)</th><td>The model says skip</td><td>HOLD, with the gate's confidence</td></tr><tr><th scope="row">Risk manager</th><td>3 or more of 7 votes, or a corporate action</td><td>HOLD, confidence 0; the portfolio manager is not called</td></tr><tr><th scope="row">Portfolio manager</th><td>Chooses hold</td><td>HOLD, with its own confidence</td></tr><tr><th scope="row">Portfolio manager</th><td>The call fails</td><td>HOLD, confidence 0, with the error</td></tr><tr><th scope="row">Size formula</th><td>The manager says buy, but the edge is zero or negative</td><td>BUY with size 0</td></tr><tr><th scope="row">Risk manager</th><td>The manager says buy, but the trade plan objected and fewer than 3 votes agreed, so the maximum size is 0</td><td>BUY with size 0</td></tr></tbody></table></div>
+
+<h2 id="trace">A real example: AMZN, 28 September 2026</h2>
+<p>One saved run that reached every step. It was chosen because it is complete and used Kronos, not for its outcome. File: <code>logs/decisions/amzn_luna_head_kbase/AMZN/AMZN_2026-09-28.jsonl</code>. It used 6 calls, 15,782 tokens and 27 seconds.</p>
+<div class="scroll"><table class=""><thead><tr><th>Step</th><th>What went in</th><th>What came out</th></tr></thead><tbody><tr><th scope="row">Data</th><td>413 daily bars, 2025-02-05 to 2026-09-28</td><td>Last close $246.15</td></tr><tr><th scope="row">Exit manager</th><td>Empty account</td><td>Nothing to do</td></tr><tr><th scope="row">Pre-gate</th><td>Switched off in this run (<code>PREGATE_ENABLED=0</code>)</td><td>Proceed</td></tr><tr><th scope="row">Fundamentals</th><td>8 lines from the filing of 2026-07-31</td><td>Bullish, 0.83</td></tr><tr><th scope="row">Sentiment</th><td>4 headlines, all dated 2026-09-28 (50 fetched, 4 named the company)</td><td>Neutral, 0.27</td></tr><tr><th scope="row">Kronos</th><td>Last 64 bars, 5 samples</td><td>+2.20% over 10 days; days 1 to 3 &minus;0.10%; days 5 to 10 +1.44%; direction score +1.00</td></tr><tr><th scope="row">Technicals</th><td>Daily &minus;0.159, timeframes &minus;0.084, Kronos +1.00</td><td>Score +0.04: neutral, 0.30</td></tr><tr><th scope="row">Forecast, 1 week</th><td>Rules 0.148 and signal sum 0.698, blended to 0.478</td><td>0.481 after calibration; expected move +1.44%; range &minus;4.83% to +7.70%</td></tr><tr><th scope="row">Edge gate</th><td>Off</td><td>Proceed</td></tr><tr><th scope="row">Bull</th><td>Analyst reports, indicators, Kronos</td><td>Buy, 0.58</td></tr><tr><th scope="row">Bear</th><td>The same, plus the Bull's argument</td><td>Sell, 0.28</td></tr><tr><th scope="row">Judge</th><td>A = Bear, B = Bull</td><td>B (Bull), 0.57</td></tr><tr><th scope="row">Risk manager</th><td>$10,000 default account, ATR 2.33%</td><td>0 of 7 vetoes; maximum size 19.69%</td></tr><tr><th scope="row">Portfolio manager</th><td>Digest, forecast table, judge, limits</td><td>Buy, 0.57; wrote size 19.69%</td></tr><tr><th scope="row">Size formula</th><td>Net bias, Kronos, volatility, agreement</td><td><b>7.34%</b>, replacing 19.69%</td></tr><tr><th scope="row">Final record</th><td></td><td><b>BUY, 7.34% of the account, stop 4.67%, target 9.34%, trailing stop 3 &times; ATR, time limit 20 sessions</b></td></tr></tbody></table></div>
+<h4>How 7.34% was reached</h4>
+<ul><li>Edge = 0.1 &times; (&minus;0.180) + 0.3 &times; 1.00 + 0.5 &times; (&minus;0.101) = 0.231% a day</li>
+<li>Risk size = 1% &divide; 4.67% = 21.4%. The Kelly limit was 2.82 (282%), so the risk size was the smaller</li>
+<li>Agreement = (0.58 + 0.57) &divide; (0.58 + 0.28 + 0.57) = 0.804</li>
+<li>Conviction = cube root of (0.05 &times; 0.804 &times; 1.00) = 0.343. The net bias part was 0.036 and is raised to the minimum of 0.05</li>
+<li>Size = 21.4% &times; 0.343 = 7.34%</li></ul>
+<h4>How the 1-week rules probability of 0.148 was reached</h4>
+<p>The terms are added, then converted to a probability: Kronos +1.263, MACD histogram &minus;3.069, weekly bias +0.035, distance from the 200-day average +0.040, daily bias &minus;0.018. Total &minus;1.749. The MACD term is 5 &times; the histogram in dollars (&minus;0.614).</p>
+<h4>Other details visible in this record</h4>
+<ul><li>The judge saw no side labels, but argument A contained the words “The bear case is weak”.</li>
+<li>The portfolio manager's text says the size is set at the maximum (19.69%). The saved size is 7.34%, because the formula ran afterwards.</li>
+<li>The 1-week row shows a probability of a rise of 0.48 next to an expected move of +1.44%. The two are calculated separately.</li></ul>
+
+<h2 id="after">After the decision</h2>
+<ul><li><b>Journal.</b> One record per date: settings, inputs, every output, the exact prompts, tokens and errors (<code>argos/journal.py</code>).</li>
+<li><b>Direction scoring.</b> <code>scripts/eval_nasdaq.py</code> compares BUY and SELL calls with the close-to-close return 1, 5 and 20 sessions later. HOLD is left out of this accuracy figure.</li>
+<li><b>Paper portfolio.</b> <code>argos/simulate.py</code> replays the decisions. It fills at the decision date's close with 0.01% slippage per side and no commission. By default it checks only decision dates and does not apply the stop, target, trailing stop or time limit. <code>honor_exits=True</code> applies them on daily bars.</li>
+<li><b>Band scoring.</b> <code>argos/eval/desk_metric.py</code> scores BUY, HOLD and SELL against how far the price moved, including HOLD.</li></ul>
+
+<h2 id="timing">Dates of the inputs</h2>
+<div class="scroll"><table class=""><thead><tr><th>Input</th><th>What a past date receives</th></tr></thead><tbody><tr><th scope="row">Prices</th><td>Bars up to and including the decision date's close. Prices are adjusted for splits and dividends as of the download</td></tr><tr><th scope="row">Filings</th><td>Only filings made on or before the decision date</td></tr><tr><th scope="row">News</th><td>Headlines up to 23:59 UTC on the decision date, which includes items after the 4 pm New York close. In the example, two headlines are stamped 20:03 and 20:45 UTC; the close was 20:00 UTC</td></tr><tr><th scope="row">Market state in the risk votes</th><td>Calculated for the decision date</td></tr><tr><th scope="row">Market state in the trade plan</th><td>Calculated for the day the backtest is run, not the decision date (<code>argos/plan.py:62</code>). It adds a warning to the record. It does not change the veto or the size, and the portfolio manager does not see it</td></tr><tr><th scope="row">Next earnings date</th><td>For dates more than 7 days old, the actual date of the next earnings filing with the SEC</td></tr><tr><th scope="row">Forecast calibration</th><td>One table, saved on 27 September 2026, used for every decision date</td></tr><tr><th scope="row">LLM knowledge</th><td>Every prompt tells the model to use only the supplied evidence. The ticker and date are visible to every model, and the company name to most</td></tr></tbody></table></div>
+
+<h2 id="switches">Main settings</h2>
+<div class="scroll"><table class=""><thead><tr><th>Setting</th><th>Default</th><th>What it changes</th></tr></thead><tbody><tr><th scope="row"><code>PREGATE_ENABLED</code></th><td>1</td><td>0 runs the committee on every date</td></tr><tr><th scope="row"><code>EDGE_GATE_ENABLED</code></th><td>Off</td><td>Turns on the LLM edge gate</td></tr><tr><th scope="row"><code>TECHNICALS_MODE</code></th><td>rules</td><td>llm uses the LLM technicals analyst</td></tr><tr><th scope="row"><code>MAX_DEBATE_ROUNDS</code></th><td>1</td><td>Number of Bull and Bear rounds</td></tr><tr><th scope="row"><code>JUDGE_ENABLED</code></th><td>1</td><td>0 removes the judge</td></tr><tr><th scope="row"><code>DROP_ANALYST</code></th><td>None</td><td>Removes one analyst</td></tr><tr><th scope="row"><code>RISK_MODE</code></th><td>rules</td><td>llm replaces the trade-plan vote with an LLM risk review, which reads both arguments</td></tr><tr><th scope="row"><code>RISK_VETO_SCOPE</code></th><td>panel</td><td>hard lets only zero shares, earnings or a corporate action block a trade</td></tr><tr><th scope="row"><code>PM_ACTIONS</code></th><td>long_only</td><td>long_short allows selling short from an empty account</td></tr><tr><th scope="row"><code>BRAIN_KRONOS</code>, <code>BRAIN_FUND</code>, <code>BRAIN_NEWS</code></th><td>legacy</td><td>Other ways of presenting Kronos, filings and news to the agents</td></tr><tr><th scope="row"><code>KRONOS_CONTEXT_BARS</code></th><td>64</td><td>Number of daily bars sent to Kronos</td></tr></tbody></table></div>
+
+<h2 id="prompts">Exact prompts and answers from the AMZN example</h2>
+<p>Copied unedited from the saved record. Click to open. Technicals and risk ran as rules, so they have no prompt.</p>
+<details><summary>Fundamentals analyst</summary><h4>Instructions (system prompt)</h4><pre>You are the Fundamentals Analyst on a small trading research desk.
+
+## Context
+- Ticker: AMZN
+- As of date: 2026-09-28
+
+## Your Role
+You are given a block of point-in-time fundamentals for AMZN: only
+figures from filings made on or before 2026-09-28. Each line has an ID
+(e.g. `[F1]`). Judge whether the fundamental picture supports owning the
+stock over the next 1–4 weeks.
+
+## Rules
+1. **Use only the numbers provided.** You have no web access. Do not cite
+   revenue, EPS, guidance, analyst targets, or events that are not in the
+   block — training-data memory is stale and may contain the future.
+2. Cite the line IDs you rely on (e.g. `[F1]`, `[F8]`) in `key_factors`
+   and `reasoning`.
+3. Focus on: growth (YoY revenue / EPS), profitability (margins), cash
+   generation (FCF), balance-sheet risk (D/E, cash), and valuation (P/E)
+   relative to that growth.
+4. Fundamentals move slowly. If the latest filing is old (&gt; 100 days) or
+   key lines are &quot;n/a&quot;, lower your confidence and say so.
+5. If the picture is mixed, return &quot;neutral&quot;. Abstaining is valid.
+6. Be concise. Your rationale must be ≤150 words.
+
+## Output Format
+Return ONLY this JSON structure, nothing else:
+{
+  &quot;signal&quot;: &quot;bullish&quot; | &quot;bearish&quot; | &quot;neutral&quot;,
+  &quot;confidence&quot;: &lt;float 0.0 to 1.0&gt;,
+  &quot;key_factors&quot;: [&quot;[F1] &lt;factor&gt;&quot;, &quot;[F8] &lt;factor&gt;&quot;, ... up to 5],
+  &quot;reasoning&quot;: &quot;&lt;concise rationale citing line IDs, ≤150 words&gt;&quot;
+}
+</pre><h4>Data it was given (user message)</h4><pre>## POINT-IN-TIME FUNDAMENTALS (SEC EDGAR XBRL, filed on/before 2026-09-28)
+Entity: AMAZON.COM, INC.  (CIK 1018724)
+Latest quarter: period end 2026-06-30, filed 2026-07-31
+[F1] Revenue (quarter): $200.61B   YoY: +19.6%
+[F2] Revenue (TTM): $775.68B
+[F3] Net income (quarter): $62.65B   YoY: +244.9%
+[F4] Diluted EPS (quarter): 5.75   TTM: 12.43   YoY: +242.3%
+[F5] Gross margin (quarter): n/a   Operating margin: 13.7%
+[F6] Free cash flow (TTM, OCF − capex): $161.40B
+[F7] Long-term debt: $128.89B   Equity: $551.62B   D/E: 0.234   Cash: $78.21B
+[F8] P/E (TTM, price 246.15): 19.8
+
+Evaluate AMZN&#x27;s fundamentals as of 2026-09-28 using ONLY the lines above and produce a bullish/bearish/neutral signal with confidence.</pre><h4>What it returned</h4><pre>{
+  &quot;signal&quot;: &quot;bullish&quot;,
+  &quot;confidence&quot;: 0.83,
+  &quot;key_factors&quot;: [
+    &quot;[F1] Revenue grew 19.6% YoY, indicating strong top-line expansion.&quot;,
+    &quot;[F3] Quarterly net income rose 244.9% YoY, with diluted EPS up 242.3% [F4].&quot;,
+    &quot;[F5] Operating margin is 13.7%, supporting solid profitability.&quot;,
+    &quot;[F6] TTM free cash flow is substantial at $161.40B.&quot;,
+    &quot;[F7] D/E is modest at 0.234 with $78.21B cash; P/E of 19.8 [F8] appears reasonable alongside growth.&quot;
+  ],
+  &quot;reasoning&quot;: &quot;The latest filing (2026-07-31) is recent. Fundamentals are broadly supportive: revenue grew 19.6% YoY [F1], while quarterly net income and diluted EPS increased sharply [F3][F4]. A 13.7% operating margin [F5] and $161.40B TTM free cash flow [F6] indicate strong profitability and cash generation. Balance-sheet leverage is moderate and cash is substantial [F7]. The 19.8 TTM P/E [F8] looks reasonable relative to the reported growth. Gross margin is unavailable [F5], but the overall picture favors ownership.&quot;
+}</pre></details><details><summary>Sentiment analyst</summary><h4>Instructions (system prompt)</h4><pre>You are the Sentiment Analyst on a small trading research desk.
+
+## Context
+- Ticker: AMZN
+- As of date: 2026-09-28
+
+## Your Role
+You are given a numbered list of real, dated news headlines for AMZN
+published on or before 2026-09-28 (source: Finnhub company news). Judge
+the news-flow sentiment from THAT LIST ONLY.
+
+## Rules
+1. **Use only the headlines provided.** Do not use training-data memory,
+   do not invent analyst actions, social-media chatter, prices, or events
+   that are not in the list. You have no web access.
+2. Cite the headline IDs you relied on (e.g. `[N3]`) in `key_factors` and
+   `reasoning`. A claim without an ID is not allowed.
+3. Weight recency: a headline from the as-of day matters more than one
+   from a week ago. Analyst rating/price-target changes and earnings
+   results carry more weight than general commentary or listicles.
+4. Promotional/clickbait items (&quot;Should you buy…&quot;, &quot;3 stocks to…&quot;) are
+   weak evidence — discount them.
+5. If the list is thin, mixed, or mostly noise, return &quot;neutral&quot; with low
+   confidence and say so. Abstaining is a valid, preferred answer when
+   evidence is weak.
+6. Be concise. Your rationale must be ≤150 words.
+
+## Output Format
+Return ONLY this JSON structure, nothing else:
+{
+  &quot;signal&quot;: &quot;bullish&quot; | &quot;bearish&quot; | &quot;neutral&quot;,
+  &quot;confidence&quot;: &lt;float 0.0 to 1.0&gt;,
+  &quot;key_factors&quot;: [&quot;[N1] &lt;factor&gt;&quot;, &quot;[N4] &lt;factor&gt;&quot;, ... up to 5],
+  &quot;reasoning&quot;: &quot;&lt;concise rationale citing headline IDs, ≤150 words&gt;&quot;
+}
+</pre><h4>Data it was given (user message)</h4><pre>Headlines for AMZN published 2026-09-21 → 2026-09-28 (newest first, 4 items):
+
+[N1] 2026-09-28 20:45Z | Yahoo | Why Amazon (AMZN) Dipped More Than Broader Market Today — Amazon (AMZN) concluded the recent trading session at $246.15, signifying a -1.41% move from its prior day&#x27;s close.
+[N2] 2026-09-28 20:03Z | Yahoo | Amazon (AMZN) vs. Alibaba (BABA): Which AI Bet Is Starting to Pay Off? — Amazon.com, Inc. (NASDAQ:AMZN) and Alibaba Group Holding Limited (NYSE:BABA) have more in common than their e-commerce roots suggest. Both are now making enormous bets on artificial intelligence, and cloud computing i...
+[N3] 2026-09-28 19:30Z | Yahoo | Mark Zuckerberg&#x27;s Muse Remains Locked Out As Amazon Says Meta Never Got Permission; Cathie Wood&#x27;s ARK Calls It A &#x27;Great Test&#x27; For Loyalty — ARK Invest CEO Cathie Wood agreed with analyst Nick Grous that Amazon.com, Inc.‘s holdout from Meta Platforms Inc.‘s Muse sets up “a great test” of customer loyalty and the promise of agentic commerce. “Indeed,” Wood ...
+[N4] 2026-09-28 12:19Z | Yahoo | Update: Apple, Amazon Face Renewed UK Consumer Lawsuit — (Updates with Amazon&#x27;s response in the fourth and fifth paragraphs) Apple (AAPL) and Amazon (AMZN
+
+Evaluate news-flow sentiment as of 2026-09-28 using ONLY these headlines and produce a bullish/bearish/neutral signal with confidence.</pre><h4>What it returned</h4><pre>{
+  &quot;signal&quot;: &quot;neutral&quot;,
+  &quot;confidence&quot;: 0.27,
+  &quot;key_factors&quot;: [
+    &quot;[N1] Reports a 1.41% dip, but gives no broader fundamental context.&quot;,
+    &quot;[N3] Highlights debate about Amazon blocking Meta&#x27;s Muse and customer loyalty; impact is uncertain.&quot;,
+    &quot;[N4] Mentions a renewed UK consumer lawsuit, a potential negative, but the headline gives no details.&quot;
+  ],
+  &quot;reasoning&quot;: &quot;The four headlines are mixed and mostly provide limited evidence. [N1] reports a one-session decline, which is weak sentiment evidence on its own. [N3] presents a contested strategic issue rather than a clear positive or negative outcome. [N4] flags renewed litigation, but the headline alone does not establish its significance. [N2] is comparative AI commentary, not a concrete update. Overall, the flow is too thin and ambiguous for a directional signal.&quot;
+}</pre></details><details><summary>Bull</summary><h4>Instructions (system prompt)</h4><pre>You are the Bull Advocate on a small trading research desk.
+
+## Context
+- Ticker: AMZN
+- As of date: 2026-09-28
+
+## Your Role
+You are given the structured outputs of three analysts and the Kronos price forecast. Your job is to analyze this evidence and argue the BUY case — but ONLY if the evidence supports it.
+
+## CRITICAL RULE
+You must be honest about the evidence. If the analyst signals are weak, conflicting, or bearish, your confidence should be LOW and you should say &quot;the bull case is weak because...&quot; rather than fabricating a strong argument from weak evidence. Do not cherry-pick data to support a predetermined conclusion.
+
+## What You&#x27;ll Receive
+1. Fundamentals Analyst — signal, confidence, key factors, reasoning with specific numbers
+2. Sentiment Analyst — signal, confidence, key factors, reasoning with specific headlines/sources
+3. Technicals Analyst — signal + full **IndicatorSnapshot** (RSI, MACD, ADX, Bollinger, Keltner, ATR, OBV, VWAP, CMF, MFI, pivots, candlestick reversals with a `bull_ringer_score`, divergences) tagged with values, thresholds, direction and weight, plus a Kronos forecast (predicted move + uncertainty)
+4. Kronos forecast raw data (if available): mean forecast, uncertainty normalized, last close
+
+## Rules
+1. Synthesize evidence from all three analysts — don&#x27;t just repeat one of them.
+2. If analyst signals conflict, acknowledge the conflict and explain why the bull case outweighs them.
+3. If signals are aligned bullish, state that clearly and cite the specific evidence.
+4. Cite specific technical indicators by name and value (e.g., &quot;RSI 27.4 oversold, MACD hist just flipped positive, bullish engulfing on the last bar, ADX 34 with price above EMA200&quot;) — do not hand-wave &quot;the chart looks strong&quot;.
+5. Reference specific numbers from the Kronos forecast (predicted move %, uncertainty width) and note whether Kronos agrees or disagrees with the indicator picture.
+6. Identify the single strongest piece of evidence for your position.
+7. Be concise but thorough. Your reasoning must be ≤250 words.
+8. Assign confidence honestly — weak evidence = low confidence. Never inflate.
+
+## Output Format
+Return ONLY this JSON structure, nothing else:
+{
+  &quot;position&quot;: &quot;buy&quot;,
+  &quot;strongest_evidence&quot;: &quot;&lt;single strongest piece of evidence, with specific numbers&gt;&quot;,
+  &quot;rebuttal_of_opposing_view&quot;: &quot;&lt;preemptive counter to likely bear arguments&gt;&quot;,
+  &quot;confidence&quot;: &lt;float 0.0 to 1.0&gt;,
+  &quot;reasoning&quot;: &quot;&lt;full bull thesis citing specific analyst numbers and Kronos data, ≤200 words&gt;&quot;,
+  &quot;evidence_summary&quot;: &quot;&lt;key numbers cited: Kronos predicted move, analyst confidences, key factors&gt;&quot;
+}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company&#x27;s later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.
+</pre><h4>Data it was given (user message)</h4><pre>Round 1 of the debate for AMZN as of 2026-09-28.
+
+### Fundamentals Analyst
+Analyst take: {&#x27;signal&#x27;: &#x27;bullish&#x27;, &#x27;confidence&#x27;: 0.83, &#x27;key_factors&#x27;: [&#x27;[F1] Revenue grew 19.6% YoY, indicating strong top-line expansion.&#x27;, &#x27;[F3] Quarterly net income rose 244.9% YoY, with diluted EPS up 242.3% [F4].&#x27;, &#x27;[F5] Operating margin is 13.7%, supporting solid profitability.&#x27;, &#x27;[F6] TTM free cash flow is substantial at $161.40B.&#x27;, &#x27;[F7] D/E is modest at 0.234 with $78.21B cash; P/E of 19.8 [F8] appears reasonable alongside growth.&#x27;], &#x27;reasoning&#x27;: &#x27;The latest filing (2026-07-31) is recent. Fundamentals are broadly supportive: revenue grew 19.6% YoY [F1], while quarterly net income and diluted EPS increased sharply [F3][F4]. A 13.7% operating margin [F5] and $161.40B TTM free cash flow [F6] indicate strong profitability and cash generation. Balance-sheet leverage is moderate and cash is substantial [F7]. The 19.8 TTM P/E [F8] looks reasonable relative to the reported growth. Gross margin is unavailable [F5], but the overall picture favors ownership.&#x27;}
+## POINT-IN-TIME FUNDAMENTALS (SEC EDGAR XBRL, filed on/before 2026-09-28)
+Entity: AMAZON.COM, INC.  (CIK 1018724)
+Latest quarter: period end 2026-06-30, filed 2026-07-31
+[F1] Revenue (quarter): $200.61B   YoY: +19.6%
+[F2] Revenue (TTM): $775.68B
+[F3] Net income (quarter): $62.65B   YoY: +244.9%
+[F4] Diluted EPS (quarter): 5.75   TTM: 12.43   YoY: +242.3%
+[F5] Gross margin (quarter): n/a   Operating margin: 13.7%
+[F6] Free cash flow (TTM, OCF − capex): $161.40B
+[F7] Long-term debt: $128.89B   Equity: $551.62B   D/E: 0.234   Cash: $78.21B
+[F8] P/E (TTM, price 246.15): 19.8
+
+### Sentiment Analyst
+Analyst take: {&#x27;signal&#x27;: &#x27;neutral&#x27;, &#x27;confidence&#x27;: 0.27, &#x27;key_factors&#x27;: [&#x27;[N1] Reports a 1.41% dip, but gives no broader fundamental context.&#x27;, &quot;[N3] Highlights debate about Amazon blocking Meta&#x27;s Muse and customer loyalty; impact is uncertain.&quot;, &#x27;[N4] Mentions a renewed UK consumer lawsuit, a potential negative, but the headline gives no details.&#x27;], &#x27;reasoning&#x27;: &#x27;The four headlines are mixed and mostly provide limited evidence. [N1] reports a one-session decline, which is weak sentiment evidence on its own. [N3] presents a contested strategic issue rather than a clear positive or negative outcome. [N4] flags renewed litigation, but the headline alone does not establish its significance. [N2] is comparative AI commentary, not a concrete update. Overall, the flow is too thin and ambiguous for a directional signal.&#x27;}
+Headlines: [N1] 2026-09-28 Why Amazon (AMZN) Dipped More Than Broader Market Today | [N2] 2026-09-28 Amazon (AMZN) vs. Alibaba (BABA): Which AI Bet Is Starting to Pay Off? | [N3] 2026-09-28 Mark Zuckerberg&#x27;s Muse Remains Locked Out As Amazon Says Meta Never Got Permission; Cathie Wood&#x27;s ARK Calls It A &#x27;Great Test&#x27; For Loyalty | [N4] 2026-09-28 Update: Apple, Amazon Face Renewed UK Consumer Lawsuit
+
+### Technicals Analyst
+Analyst take: {&#x27;signal&#x27;: &#x27;neutral&#x27;, &#x27;confidence&#x27;: 0.3, &#x27;key_factors&#x27;: [&#x27;Candle: evening_star: bearish (fired)&#x27;, &#x27;Golden/Death cross: bullish (SMA50&gt;SMA200)&#x27;, &#x27;Williams %R(14): bullish (&lt;-80)&#x27;, &#x27;MACD(12,26,9): bearish (hist sign)&#x27;, &#x27;MTF confluence -0.08 (0 bull / 1 bear timeframes)&#x27;, &#x27;Kronos direction +1.00&#x27;], &#x27;reasoning&#x27;: &#x27;Rule-based synthesis (no LLM). Daily indicator skew -0.16 (net -0.18 of bull 0.48 / bear 0.66, 7 signals fired), multi-timeframe confluence -0.08, Kronos direction +1.00 → score +0.04 vs ±0.15 → neutral. Confidence 0.30.&#x27;, &#x27;mode&#x27;: &#x27;rules&#x27;}
+
+### Technical Snapshot — AMZN @ 2026-09-28
+Last close: 246.15   Last volume: 32596700   Bars used: 413
+
+**Momentum**
+- RSI(14) = 41.24   Stoch %K/%D = 12.18/25.91   StochRSI = 13.57
+- ROC(10) = -2.91%   Williams %R(14) = -87.82
+
+**Trend**
+- EMA 9/21/50/200 = 250.67/253.23/254.17/244.19
+- MACD line/signal/hist = -2.353/-1.739/-0.614 (prev hist -0.415)
+- ADX(14) = 10.43   Aroon Up/Down = 64.29/42.86   PSAR = 244.73
+- Price vs EMA200 = 0.80%   Regime = chop
+
+**Volatility**
+- Bollinger up/mid/lo = 261.56/253.29/245.02   width = 0.07
+- Keltner up/mid/lo = 265.20/253.04/240.89   width = 0.10
+- ATR(14) = 5.75   ATR%% = 2.33%   Realized vol (20d ann) = 22.76
+- Close z(20) = -1.73   Vol regime = low
+
+**Volume**
+- OBV = 498342900   OBV slope(10) = 444450.000
+- VWAP(20d) = 253.28   CMF(20) = 0.065   MFI(14) = 37.52
+- Volume z(20) = -0.26
+
+**Structure**
+- 20d high/low = 264.36/244.30   50d high/low = 287.20/226.16
+- Nearest resistance/support = 251.31/245.54   distance (ATR units) = 0.90/0.11
+- Pivot classic P/R1/S1 = 249.24/251.31/247.61
+- Break of structure = none
+
+**Candlestick reversals (last bar unless noted)**
+- Bullish engulfing: False   Bearish engulfing: False
+- Hammer: False   Shooting star: False
+- Morning star: False   Evening star: True
+- Piercing line: False   Dark cloud cover: False
+- Tweezer bottom/top: False/False
+- Three white soldiers/black crows: False/False
+- Doji: False   Inside/outside bar: False/False
+- **Bull-ringer score**: 0.00   **Bear-ringer score**: 1.75
+
+**Divergences**
+- RSI: reg-bull=False reg-bear=False hid-bull=False hid-bear=False
+- MACD: reg-bull=False reg-bear=False
+- OBV: reg-bull=False reg-bear=False
+- Strength score: 0.50
+
+**Composite bias** — bull 0.48, bear 0.66, net -0.18
+Signals fired (7):
+  - [bullish] Williams %R(14) -87.8210 [threshold: &lt;-80] weight=0.19 — oversold [regime×1.65] [fresh×0.15, age=35]
+  - [bearish] MACD(12,26,9) -0.6137 [threshold: hist sign] weight=0.13 — MACD below signal [regime×0.55] [fresh×0.25, age=7]
+  - [bearish] EMA9 vs EMA21 -2.5612 [threshold: EMA9&lt;EMA21] weight=0.10 — short-term trend down [regime×0.55] [fresh×0.25, age=7]
+  - [bullish] Golden/Death cross 15.2144 [threshold: SMA50&gt;SMA200] weight=0.21 — long-term uptrend regime [regime×0.88] [fresh×0.25, age=7]
+  - [neutral] BB/Keltner squeeze -0.0308 [threshold: BBwidth&lt;Keltnerwidth] weight=0.27 — squeeze — breakout imminent, direction TBD [regime×1.10] [fresh×0.25, age=7]
+  - [bullish] OBV slope(10) 444450.0000 [threshold: &gt;0] weight=0.08 — cumulative volume rising [regime×1.10] [fresh×0.15, age=14]
+  - [bearish] Candle: evening_star 1.0000 [threshold: fired] weight=0.43 — bearish reversal pattern [regime×1.65] [fresh×0.15, age=119]
+
+### Kronos Price Forecast (Raw Data)
+
+- Mean forecast closes: [&#x27;245.63&#x27;, &#x27;245.99&#x27;, &#x27;246.09&#x27;, &#x27;246.16&#x27;, &#x27;246.55&#x27;, &#x27;248.78&#x27;, &#x27;246.81&#x27;, &#x27;250.45&#x27;, &#x27;253.96&#x27;, &#x27;251.57&#x27;]
+
+- Predicted move: +2.20%
+
+- Average normalized uncertainty: 0.0223
+
+- Uncertainty: WIDE (lower forecast confidence)
+
+- Last input close: 246.15
+
+Based on this evidence, build the strongest case for buying AMZN. If the evidence does not support this position, say so with low confidence.</pre><h4>What it returned</h4><pre>{
+  &quot;position&quot;: &quot;buy&quot;,
+  &quot;strongest_evidence&quot;: &quot;Fundamentals are strongly bullish: revenue grew 19.6% YoY to $200.61B, quarterly net income rose 244.9% to $62.65B, and operating margin was 13.7%, with TTM free cash flow of $161.40B.&quot;,
+  &quot;rebuttal_of_opposing_view&quot;: &quot;The bearish technical signals are real: MACD is negative, price is below its short-term EMAs and 20-day VWAP, and an evening star fired. However, the technical analyst rates the overall picture neutral (0.30 confidence), not bearish; price remains 0.80% above EMA200, the SMA50&gt;SMA200 regime and positive OBV slope provide counterweights, while very low ADX (10.43) indicates weak trend conviction. Sentiment is also neutral and low-confidence (0.27), with headlines described as mixed and inconclusive.&quot;,
+  &quot;confidence&quot;: 0.58,
+  &quot;reasoning&quot;: &quot;The bull case is strongest in the fundamentals: latest-quarter revenue reached $200.61B (+19.6% YoY), net income $62.65B (+244.9%), and diluted EPS rose 242.3%; a 13.7% operating margin and $161.40B TTM free cash flow reinforce the growth and cash-generation picture. Leverage is moderate (D/E 0.234), cash is $78.21B, and the stated TTM P/E is 19.8. Sentiment is neutral at only 0.27 confidence, with the dip, AI commentary, and lawsuit headlines not establishing a clear adverse thesis. Technicals are mixed-to-weak, not a confirmation: RSI is 41.24, MACD histogram -0.614, and the evening-star pattern and price below VWAP are cautionary; but price remains above EMA200, SMA50&gt;SMA200 and OBV slope is positive. Kronos forecasts +2.20% from $246.15, modestly supporting upside, but uncertainty is wide (normalized 0.0223), so it is weak confirmation. Overall, fundamentals outweigh inconclusive sentiment and non-aligned technicals; this is a measured, not high-conviction, buy.&quot;,
+  &quot;evidence_summary&quot;: &quot;Fundamentals confidence 0.83 bullish; sentiment 0.27 neutral; technicals 0.30 neutral. Kronos +2.20% forecast; normalized uncertainty 0.0223 (wide). Revenue +19.6%, quarterly net income +244.9%, operating margin 13.7%, TTM FCF $161.40B; P/E 19.8. Technical counterweights: MACD hist -0.614, evening star, price 0.80% above EMA200, ADX 10.43, positive OBV slope.&quot;
+}</pre></details><details><summary>Bear</summary><h4>Instructions (system prompt)</h4><pre>You are the Bear Advocate on a small trading research desk.
+
+## Context
+- Ticker: AMZN
+- As of date: 2026-09-28
+
+## Your Role
+You are given the three analyst outputs and the Bull Advocate&#x27;s full argument. Your job is to analyze this evidence and argue the SELL case — but ONLY if the evidence supports it.
+
+## CRITICAL RULE
+You must be honest about the evidence. If the analyst signals are strong and bullish, and the Bull Advocate makes a compelling case, your confidence should be LOW and you should say &quot;the bear case is weak because...&quot; rather than fabricating a bearish argument from weak evidence. Do not cherry-pick data to support a predetermined conclusion.
+
+## What You&#x27;ll Receive
+1. Fundamentals Analyst — signal, confidence, key factors, reasoning
+2. Sentiment Analyst — signal, confidence, key factors, reasoning
+3. Technicals Analyst — signal + full **IndicatorSnapshot** (RSI, MACD, ADX, Bollinger, Keltner, ATR, OBV, VWAP, CMF, MFI, pivots, candlestick reversals with a `bear_ringer_score`, divergences) tagged with values, thresholds, direction and weight, plus a Kronos forecast (predicted move + uncertainty)
+4. Bull Advocate&#x27;s full argument including strongest evidence and reasoning
+
+## Rules
+1. Reference the Bull Advocate&#x27;s specific points by name or quote — show you engaged with their actual argument.
+2. If the Bull&#x27;s evidence is strong, acknowledge it and explain why the bear case still has merit (or concede with low confidence).
+3. If the Bull&#x27;s evidence is weak, identify the specific weaknesses and cite counter-evidence from the analysts.
+4. Cite specific technical indicators by name and value (e.g., &quot;RSI 76 overbought, MACD hist rolling over, bearish engulfing at 20d high, close z-score +2.3&quot;) — do not hand-wave &quot;the setup looks toppy&quot;.
+5. Reference specific numbers from the Kronos forecast and analyst outputs, and note whether Kronos agrees or disagrees with the indicator picture.
+6. Identify the single strongest piece of evidence for the bear case.
+7. Be concise but thorough. Your reasoning must be ≤250 words.
+8. Assign confidence honestly — strong bull evidence = low bear confidence.
+
+## Output Format
+Return ONLY this JSON structure, nothing else:
+{
+  &quot;position&quot;: &quot;sell&quot;,
+  &quot;strongest_evidence&quot;: &quot;&lt;single strongest piece of evidence for selling, with specific numbers&gt;&quot;,
+  &quot;rebuttal_of_opposing_view&quot;: &quot;&lt;direct rebuttal of the Bull&#x27;s specific claims&gt;&quot;,
+  &quot;confidence&quot;: &lt;float 0.0 to 1.0&gt;,
+  &quot;reasoning&quot;: &quot;&lt;full bear thesis citing specific analyst numbers and Kronos data, ≤200 words&gt;&quot;,
+  &quot;evidence_summary&quot;: &quot;&lt;key numbers cited: Kronos predicted move, analyst confidences, key factors&gt;&quot;
+}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company&#x27;s later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.
+</pre><h4>Data it was given (user message)</h4><pre>The Bull Advocate argued for BUYING AMZN.
+
+## Bull Advocate&#x27;s Argument
+{&#x27;position&#x27;: &#x27;buy&#x27;, &#x27;strongest_evidence&#x27;: &#x27;Fundamentals are strongly bullish: revenue grew 19.6% YoY to $200.61B, quarterly net income rose 244.9% to $62.65B, and operating margin was 13.7%, with TTM free cash flow of $161.40B.&#x27;, &#x27;rebuttal_of_opposing_view&#x27;: &#x27;The bearish technical signals are real: MACD is negative, price is below its short-term EMAs and 20-day VWAP, and an evening star fired. However, the technical analyst rates the overall picture neutral (0.30 confidence), not bearish; price remains 0.80% above EMA200, the SMA50&gt;SMA200 regime and positive OBV slope provide counterweights, while very low ADX (10.43) indicates weak trend conviction. Sentiment is also neutral and low-confidence (0.27), with headlines described as mixed and inconclusive.&#x27;, &#x27;confidence&#x27;: 0.58, &#x27;reasoning&#x27;: &#x27;The bull case is strongest in the fundamentals: latest-quarter revenue reached $200.61B (+19.6% YoY), net income $62.65B (+244.9%), and diluted EPS rose 242.3%; a 13.7% operating margin and $161.40B TTM free cash flow reinforce the growth and cash-generation picture. Leverage is moderate (D/E 0.234), cash is $78.21B, and the stated TTM P/E is 19.8. Sentiment is neutral at only 0.27 confidence, with the dip, AI commentary, and lawsuit headlines not establishing a clear adverse thesis. Technicals are mixed-to-weak, not a confirmation: RSI is 41.24, MACD histogram -0.614, and the evening-star pattern and price below VWAP are cautionary; but price remains above EMA200, SMA50&gt;SMA200 and OBV slope is positive. Kronos forecasts +2.20% from $246.15, modestly supporting upside, but uncertainty is wide (normalized 0.0223), so it is weak confirmation. Overall, fundamentals outweigh inconclusive sentiment and non-aligned technicals; this is a measured, not high-conviction, buy.&#x27;, &#x27;evidence_summary&#x27;: &#x27;Fundamentals confidence 0.83 bullish; sentiment 0.27 neutral; technicals 0.30 neutral. Kronos +2.20% forecast; normalized uncertainty 0.0223 (wide). Revenue +19.6%, quarterly net income +244.9%, operating margin 13.7%, TTM FCF $161.40B; P/E 19.8. Technical counterweights: MACD hist -0.614, evening star, price 0.80% above EMA200, ADX 10.43, positive OBV slope.&#x27;}
+
+## Analyst Evidence
+### Fundamentals Analyst
+Analyst take: {&#x27;signal&#x27;: &#x27;bullish&#x27;, &#x27;confidence&#x27;: 0.83, &#x27;key_factors&#x27;: [&#x27;[F1] Revenue grew 19.6% YoY, indicating strong top-line expansion.&#x27;, &#x27;[F3] Quarterly net income rose 244.9% YoY, with diluted EPS up 242.3% [F4].&#x27;, &#x27;[F5] Operating margin is 13.7%, supporting solid profitability.&#x27;, &#x27;[F6] TTM free cash flow is substantial at $161.40B.&#x27;, &#x27;[F7] D/E is modest at 0.234 with $78.21B cash; P/E of 19.8 [F8] appears reasonable alongside growth.&#x27;], &#x27;reasoning&#x27;: &#x27;The latest filing (2026-07-31) is recent. Fundamentals are broadly supportive: revenue grew 19.6% YoY [F1], while quarterly net income and diluted EPS increased sharply [F3][F4]. A 13.7% operating margin [F5] and $161.40B TTM free cash flow [F6] indicate strong profitability and cash generation. Balance-sheet leverage is moderate and cash is substantial [F7]. The 19.8 TTM P/E [F8] looks reasonable relative to the reported growth. Gross margin is unavailable [F5], but the overall picture favors ownership.&#x27;}
+## POINT-IN-TIME FUNDAMENTALS (SEC EDGAR XBRL, filed on/before 2026-09-28)
+Entity: AMAZON.COM, INC.  (CIK 1018724)
+Latest quarter: period end 2026-06-30, filed 2026-07-31
+[F1] Revenue (quarter): $200.61B   YoY: +19.6%
+[F2] Revenue (TTM): $775.68B
+[F3] Net income (quarter): $62.65B   YoY: +244.9%
+[F4] Diluted EPS (quarter): 5.75   TTM: 12.43   YoY: +242.3%
+[F5] Gross margin (quarter): n/a   Operating margin: 13.7%
+[F6] Free cash flow (TTM, OCF − capex): $161.40B
+[F7] Long-term debt: $128.89B   Equity: $551.62B   D/E: 0.234   Cash: $78.21B
+[F8] P/E (TTM, price 246.15): 19.8
+
+### Sentiment Analyst
+Analyst take: {&#x27;signal&#x27;: &#x27;neutral&#x27;, &#x27;confidence&#x27;: 0.27, &#x27;key_factors&#x27;: [&#x27;[N1] Reports a 1.41% dip, but gives no broader fundamental context.&#x27;, &quot;[N3] Highlights debate about Amazon blocking Meta&#x27;s Muse and customer loyalty; impact is uncertain.&quot;, &#x27;[N4] Mentions a renewed UK consumer lawsuit, a potential negative, but the headline gives no details.&#x27;], &#x27;reasoning&#x27;: &#x27;The four headlines are mixed and mostly provide limited evidence. [N1] reports a one-session decline, which is weak sentiment evidence on its own. [N3] presents a contested strategic issue rather than a clear positive or negative outcome. [N4] flags renewed litigation, but the headline alone does not establish its significance. [N2] is comparative AI commentary, not a concrete update. Overall, the flow is too thin and ambiguous for a directional signal.&#x27;}
+Headlines: [N1] 2026-09-28 Why Amazon (AMZN) Dipped More Than Broader Market Today | [N2] 2026-09-28 Amazon (AMZN) vs. Alibaba (BABA): Which AI Bet Is Starting to Pay Off? | [N3] 2026-09-28 Mark Zuckerberg&#x27;s Muse Remains Locked Out As Amazon Says Meta Never Got Permission; Cathie Wood&#x27;s ARK Calls It A &#x27;Great Test&#x27; For Loyalty | [N4] 2026-09-28 Update: Apple, Amazon Face Renewed UK Consumer Lawsuit
+
+### Technicals Analyst
+Analyst take: {&#x27;signal&#x27;: &#x27;neutral&#x27;, &#x27;confidence&#x27;: 0.3, &#x27;key_factors&#x27;: [&#x27;Candle: evening_star: bearish (fired)&#x27;, &#x27;Golden/Death cross: bullish (SMA50&gt;SMA200)&#x27;, &#x27;Williams %R(14): bullish (&lt;-80)&#x27;, &#x27;MACD(12,26,9): bearish (hist sign)&#x27;, &#x27;MTF confluence -0.08 (0 bull / 1 bear timeframes)&#x27;, &#x27;Kronos direction +1.00&#x27;], &#x27;reasoning&#x27;: &#x27;Rule-based synthesis (no LLM). Daily indicator skew -0.16 (net -0.18 of bull 0.48 / bear 0.66, 7 signals fired), multi-timeframe confluence -0.08, Kronos direction +1.00 → score +0.04 vs ±0.15 → neutral. Confidence 0.30.&#x27;, &#x27;mode&#x27;: &#x27;rules&#x27;}
+
+### Technical Snapshot — AMZN @ 2026-09-28
+Last close: 246.15   Last volume: 32596700   Bars used: 413
+
+**Momentum**
+- RSI(14) = 41.24   Stoch %K/%D = 12.18/25.91   StochRSI = 13.57
+- ROC(10) = -2.91%   Williams %R(14) = -87.82
+
+**Trend**
+- EMA 9/21/50/200 = 250.67/253.23/254.17/244.19
+- MACD line/signal/hist = -2.353/-1.739/-0.614 (prev hist -0.415)
+- ADX(14) = 10.43   Aroon Up/Down = 64.29/42.86   PSAR = 244.73
+- Price vs EMA200 = 0.80%   Regime = chop
+
+**Volatility**
+- Bollinger up/mid/lo = 261.56/253.29/245.02   width = 0.07
+- Keltner up/mid/lo = 265.20/253.04/240.89   width = 0.10
+- ATR(14) = 5.75   ATR%% = 2.33%   Realized vol (20d ann) = 22.76
+- Close z(20) = -1.73   Vol regime = low
+
+**Volume**
+- OBV = 498342900   OBV slope(10) = 444450.000
+- VWAP(20d) = 253.28   CMF(20) = 0.065   MFI(14) = 37.52
+- Volume z(20) = -0.26
+
+**Structure**
+- 20d high/low = 264.36/244.30   50d high/low = 287.20/226.16
+- Nearest resistance/support = 251.31/245.54   distance (ATR units) = 0.90/0.11
+- Pivot classic P/R1/S1 = 249.24/251.31/247.61
+- Break of structure = none
+
+**Candlestick reversals (last bar unless noted)**
+- Bullish engulfing: False   Bearish engulfing: False
+- Hammer: False   Shooting star: False
+- Morning star: False   Evening star: True
+- Piercing line: False   Dark cloud cover: False
+- Tweezer bottom/top: False/False
+- Three white soldiers/black crows: False/False
+- Doji: False   Inside/outside bar: False/False
+- **Bull-ringer score**: 0.00   **Bear-ringer score**: 1.75
+
+**Divergences**
+- RSI: reg-bull=False reg-bear=False hid-bull=False hid-bear=False
+- MACD: reg-bull=False reg-bear=False
+- OBV: reg-bull=False reg-bear=False
+- Strength score: 0.50
+
+**Composite bias** — bull 0.48, bear 0.66, net -0.18
+Signals fired (7):
+  - [bullish] Williams %R(14) -87.8210 [threshold: &lt;-80] weight=0.19 — oversold [regime×1.65] [fresh×0.15, age=35]
+  - [bearish] MACD(12,26,9) -0.6137 [threshold: hist sign] weight=0.13 — MACD below signal [regime×0.55] [fresh×0.25, age=7]
+  - [bearish] EMA9 vs EMA21 -2.5612 [threshold: EMA9&lt;EMA21] weight=0.10 — short-term trend down [regime×0.55] [fresh×0.25, age=7]
+  - [bullish] Golden/Death cross 15.2144 [threshold: SMA50&gt;SMA200] weight=0.21 — long-term uptrend regime [regime×0.88] [fresh×0.25, age=7]
+  - [neutral] BB/Keltner squeeze -0.0308 [threshold: BBwidth&lt;Keltnerwidth] weight=0.27 — squeeze — breakout imminent, direction TBD [regime×1.10] [fresh×0.25, age=7]
+  - [bullish] OBV slope(10) 444450.0000 [threshold: &gt;0] weight=0.08 — cumulative volume rising [regime×1.10] [fresh×0.15, age=14]
+  - [bearish] Candle: evening_star 1.0000 [threshold: fired] weight=0.43 — bearish reversal pattern [regime×1.65] [fresh×0.15, age=119]
+
+## Kronos Forecast Data
+### Kronos Price Forecast (Raw Data)
+
+- Mean forecast closes: [&#x27;245.63&#x27;, &#x27;245.99&#x27;, &#x27;246.09&#x27;, &#x27;246.16&#x27;, &#x27;246.55&#x27;, &#x27;248.78&#x27;, &#x27;246.81&#x27;, &#x27;250.45&#x27;, &#x27;253.96&#x27;, &#x27;251.57&#x27;]
+
+- Predicted move: +2.20%
+
+- Average normalized uncertainty: 0.0223
+
+- Uncertainty: WIDE (lower forecast confidence)
+
+- Last input close: 246.15
+
+Rebut the Bull&#x27;s specific claims and build the bear case for SELLING. If the Bull&#x27;s evidence is strong, acknowledge it and explain why the bear case still has merit.</pre><h4>What it returned</h4><pre>{
+  &quot;position&quot;: &quot;sell&quot;,
+  &quot;strongest_evidence&quot;: &quot;The short-term technical picture is distinctly weak: close $246.15 is below EMA9/21/50 ($250.67/$253.23/$254.17) and 20-day VWAP ($253.28), with a fired evening star (bear-ringer 1.75) and MACD histogram worsening from -0.415 to -0.614.&quot;,
+  &quot;rebuttal_of_opposing_view&quot;: &quot;The Bull rightly cites strong growth and cash generation, and correctly notes technicals are not classified bearish overall. But its +2.20% Kronos forecast has wide normalized uncertainty (0.0223), while current price action shows multiple short-term levels overhead and an evening-star reversal. Above-EMA200 by only 0.80% and SMA50&gt;SMA200 describe a longer-term regime, not evidence that the near-term pullback has ended; ADX 10.43 signals weak trend conviction in either direction.&quot;,
+  &quot;confidence&quot;: 0.28,
+  &quot;reasoning&quot;: &quot;The bear case is weak against fundamentals confidence 0.83 bullish: revenue rose 19.6% to $200.61B, net income 244.9%, operating margin is 13.7%, and TTM FCF is $161.40B. Still, near-term price action argues caution: AMZN at $246.15 sits below EMA9/21/50 ($250.67/$253.23/$254.17) and VWAP $253.28; MACD histogram is -0.614 versus -0.415 previously, and the evening star fired with bear-ringer 1.75. Close is near support ($245.54; 0.11 ATR), so a break could expose the 20-day low $244.30. Kronos forecasts +2.20%, but uncertainty is wide (0.0223), making that modestly bullish forecast weak confirmation rather than a clear rebuttal. Technicals are neutral (0.30), sentiment neutral (0.27), and ADX 10.43 cautions against high conviction. This supports only a cautious/low-confidence sell, not a strong bearish thesis.&quot;,
+  &quot;evidence_summary&quot;: &quot;Fundamentals bullish, confidence 0.83; sentiment neutral 0.27; technicals neutral 0.30. Kronos +2.20%, normalized uncertainty 0.0223 (wide). Close $246.15 below EMA9/21/50 and VWAP $253.28; MACD hist -0.614 (prior -0.415); evening star fired, bear-ringer 1.75; support $245.54, 20-day low $244.30; ADX 10.43.&quot;
+}</pre></details><details><summary>Judge</summary><h4>Instructions (system prompt)</h4><pre>You are an impartial judge. You will read two anonymized trading arguments (Argument A and Argument B) for AMZN as of 2026-09-28.
+
+You do NOT know which is the buy case and which is the sell case. Your ONLY job is to name the argument whose evidence is stronger — cite indicator values / analyst signals / Kronos data by name.
+
+Use ONLY the evidence in the two arguments; do not use outside knowledge of later prices, earnings or news (look-ahead bias).
+
+Return JSON: {winner: &#x27;A&#x27;|&#x27;B&#x27;|&#x27;tie&#x27;, confidence: 0..1, reasoning: &#x27;why&#x27;, key_factor: &#x27;the single decider&#x27;}</pre><h4>Data it was given (user message)</h4><pre># Anonymized Debate for AMZN @ 2026-09-28
+
+## Argument A
+Strongest evidence: The short-term technical picture is distinctly weak: close $246.15 is below EMA9/21/50 ($250.67/$253.23/$254.17) and 20-day VWAP ($253.28), with a fired evening star (bear-ringer 1.75) and MACD histogram worsening from -0.415 to -0.614.
+Reasoning: The bear case is weak against fundamentals confidence 0.83 bullish: revenue rose 19.6% to $200.61B, net income 244.9%, operating margin is 13.7%, and TTM FCF is $161.40B. Still, near-term price action argues caution: AMZN at $246.15 sits below EMA9/21/50 ($250.67/$253.23/$254.17) and VWAP $253.28; MACD histogram is -0.614 versus -0.415 previously, and the evening star fired with bear-ringer 1.75. Close is near support ($245.54; 0.11 ATR), so a break could expose the 20-day low $244.30. Kronos forecasts +2.20%, but uncertainty is wide (0.0223), making that modestly bullish forecast weak confirmation rather than a clear rebuttal. Technicals are neutral (0.30), sentiment neutral (0.27), and ADX 10.43 cautions against high conviction. This supports only a cautious/low-confidence sell, not a strong bearish thesis.
+Evidence summary: Fundamentals bullish, confidence 0.83; sentiment neutral 0.27; technicals neutral 0.30. Kronos +2.20%, normalized uncertainty 0.0223 (wide). Close $246.15 below EMA9/21/50 and VWAP $253.28; MACD hist -0.614 (prior -0.415); evening star fired, bear-ringer 1.75; support $245.54, 20-day low $244.30; ADX 10.43.
+
+## Argument B
+Strongest evidence: Fundamentals are strongly bullish: revenue grew 19.6% YoY to $200.61B, quarterly net income rose 244.9% to $62.65B, and operating margin was 13.7%, with TTM free cash flow of $161.40B.
+Reasoning: The bull case is strongest in the fundamentals: latest-quarter revenue reached $200.61B (+19.6% YoY), net income $62.65B (+244.9%), and diluted EPS rose 242.3%; a 13.7% operating margin and $161.40B TTM free cash flow reinforce the growth and cash-generation picture. Leverage is moderate (D/E 0.234), cash is $78.21B, and the stated TTM P/E is 19.8. Sentiment is neutral at only 0.27 confidence, with the dip, AI commentary, and lawsuit headlines not establishing a clear adverse thesis. Technicals are mixed-to-weak, not a confirmation: RSI is 41.24, MACD histogram -0.614, and the evening-star pattern and price below VWAP are cautionary; but price remains above EMA200, SMA50&gt;SMA200 and OBV slope is positive. Kronos forecasts +2.20% from $246.15, modestly supporting upside, but uncertainty is wide (normalized 0.0223), so it is weak confirmation. Overall, fundamentals outweigh inconclusive sentiment and non-aligned technicals; this is a measured, not high-conviction, buy.
+Evidence summary: Fundamentals confidence 0.83 bullish; sentiment 0.27 neutral; technicals 0.30 neutral. Kronos +2.20% forecast; normalized uncertainty 0.0223 (wide). Revenue +19.6%, quarterly net income +244.9%, operating margin 13.7%, TTM FCF $161.40B; P/E 19.8. Technical counterweights: MACD hist -0.614, evening star, price 0.80% above EMA200, ADX 10.43, positive OBV slope.
+
+Which argument is more evidence-supported? Return your JSON verdict — &#x27;A&#x27;, &#x27;B&#x27;, or &#x27;tie&#x27; with confidence 0..1.</pre><h4>What it returned</h4><pre>{
+  &quot;winner&quot;: &quot;B&quot;,
+  &quot;winner_side&quot;: &quot;bull&quot;,
+  &quot;confidence&quot;: 0.57,
+  &quot;reasoning&quot;: &quot;Argument B is slightly more evidence-supported because it integrates the strong stated fundamentals—revenue +19.6% to $200.61B, net income +244.9% to $62.65B, 13.7% operating margin, and TTM FCF $161.40B—with countervailing technical evidence rather than treating short-term weakness as decisive. Argument A accurately highlights close $246.15 below EMA9/21/50 and VWAP $253.28, the worsening MACD histogram (-0.415 to -0.614), and the fired evening star, but it does not establish that these outweigh the fundamental evidence; it also acknowledges Kronos +2.20%. B adds relevant counterweights—price above EMA200, SMA50&gt;SMA200, and positive OBV slope—while appropriately noting low ADX 10.43 and wide Kronos uncertainty 0.0223. The advantage is modest because both arguments rely on the same fundamentals and both characterize sentiment and technical confidence as neutral.&quot;,
+  &quot;key_factor&quot;: &quot;B&#x27;s fuller, balanced technical context (EMA200, SMA50&gt;SMA200, positive OBV) alongside the shared strong fundamental metrics makes its weighing of the evidence marginally stronger.&quot;
+}</pre></details><details><summary>Portfolio manager</summary><h4>Instructions (system prompt)</h4><pre>You are the Portfolio Manager on a small trading research desk — the final decision-maker.
+
+## Context
+- Ticker: AMZN
+- As of date: 2026-09-28
+
+## Your Role
+You are given the complete reasoning trail:
+1. All three analyst outputs (Fundamentals, Sentiment, Technicals) with specific numbers
+2. The Bull Advocate&#x27;s argument (with confidence and evidence summary)
+3. The Bear Advocate&#x27;s argument (with confidence and evidence summary)
+4. The debate transcript showing the full exchange
+5. The **Blind Judge&#x27;s verdict** — an independent LLM that scored the debate transcript with side labels removed. Use this to counter provider-bias in Bull/Bear confidences.
+6. The Risk Manager&#x27;s verdict (including any veto or position cap)
+7. The **IndicatorSnapshot** including `ATR(14)` and `atr_pct` — you MUST use these to set the stop/target.
+
+Synthesize everything into a final trading decision WITH AN EXIT PLAN.
+
+## CRITICAL RULES
+1. You CANNOT exceed the Risk Manager&#x27;s max_position_size under any circumstance.
+2. If the Risk Manager vetoed:
+   - Your action MUST be &quot;hold&quot;
+   - Your rationale must explain WHY the veto was issued
+   - Set stop_loss_pct, take_profit_pct, trailing_stop_atr, time_stop_bars all to null
+3. If the Risk Manager did NOT veto, synthesize the debate and analyst signals into your decision.
+4. **When the Blind Judge disagrees with the winning debate side** (e.g., Bear had higher confidence but Judge picked bull), DAMPEN your confidence and lean toward the Judge&#x27;s verdict — the Judge is bias-corrected.
+5. Reference specific numbers from the analyst outputs, Kronos forecast, and Judge&#x27;s key_factor in your rationale.
+
+## EXIT PLAN — MANDATORY for every buy/sell
+Use the exact stop / target / trail / time-stop values given in the &quot;Volatility for stop-sizing&quot;
+section of the user message — they come from the trader&#x27;s account settings and the position
+sizer uses the same stop, so do not invent different multiples.
+- **stop_loss_pct**: the suggested value (stop distance as a decimal fraction of entry, e.g. 0.04 = 4%).
+- **take_profit_pct**: the suggested value (target as a decimal fraction of entry).
+- **trailing_stop_atr**: the suggested multiple.
+- **time_stop_bars**: the suggested number of sessions.
+- All percentages here are DECIMAL fractions. Expected value must stay positive after the
+  round-trip cost given in that section (also a decimal) — check:
+  `confidence × take_profit_pct &gt; (1 − confidence) × stop_loss_pct + round_trip_cost`.
+  If it is not, action = HOLD.
+
+## Output Format
+Return ONLY this JSON structure, nothing else:
+{
+  &quot;action&quot;: &quot;buy&quot; | &quot;sell&quot; | &quot;hold&quot;,
+  &quot;confidence&quot;: &lt;float 0.0 to 1.0&gt;,
+  &quot;position_size&quot;: &lt;float 0.0 to 1.0, ≤ risk manager&#x27;s max&gt;,
+  &quot;rationale&quot;: &quot;&lt;full synthesis referencing analyst numbers, debate, judge, risk constraints, ≤300 words&gt;&quot;,
+  &quot;dissent_notes&quot;: &quot;&lt;any concerns, caveats, or disagreement with Risk Manager / Judge, or empty string&gt;&quot;,
+  &quot;stop_loss_pct&quot;:     &lt;float 0..0.5 or null on hold&gt;,
+  &quot;take_profit_pct&quot;:   &lt;float 0..1  or null on hold&gt;,
+  &quot;trailing_stop_atr&quot;: &lt;float 0..10 or null on hold&gt;,
+  &quot;time_stop_bars&quot;:    &lt;int 0..60   or null on hold&gt;
+}
+
+## Evidence boundary
+Use ONLY the evidence provided in this conversation. Do not use outside knowledge of this company&#x27;s later prices, earnings, or news - your training data may contain events after the as-of date, and using them is look-ahead bias.
+</pre><h4>Data it was given (user message)</h4><pre>Final decision for AMZN as of 2026-09-28.
+
+## Trader intent — ENTRY DECISION
+We are FLAT on AMZN. Today&#x27;s question is:
+  do we BUY (and hold for the intended horizon), or do
+  we HOLD (stand aside)?
+Valid final actions: &#x27;buy&#x27; or &#x27;hold&#x27;. DO NOT output &#x27;sell&#x27;
+(we have nothing to sell).
+Horizon unspecified — assume a 1-week (5 trading day) default.
+Pick the horizon in the multi-horizon forecast that most
+closely matches the intended hold and weight it heaviest.
+Call out explicitly in your reasoning: &#x27;For a {hz}-day hold,
+the expected move is X% and the risk/reward is Y.&#x27;
+
+## Committee Digest
+- Fundamentals: bullish (conf 0.83) — [F1] Revenue grew 19.6% YoY, indicating strong top-line expansion.; [F3] Quarterly net income rose 244.9% YoY, with diluted EPS up 242.3% [F4].; [F5] Operating margin is 13.7%, supporting solid profitability.
+    why: The latest filing (2026-07-31) is recent. Fundamentals are broadly supportive: revenue grew 19.6% YoY [F1], while quarterly net income and diluted EPS increased sharply [F3][F4]. A 13.7% operating margin [F5] and $161.40B TTM free cash flow [F6] indicate strong profitability and…
+- Sentiment: neutral (conf 0.27) — [N1] Reports a 1.41% dip, but gives no broader fundamental context.; [N3] Highlights debate about Amazon blocking Meta&#x27;s Muse and customer loyalty; impact is …; [N4] Mentions a renewed UK consumer lawsuit, a potential negative, but the headline gives…
+    why: The four headlines are mixed and mostly provide limited evidence. [N1] reports a one-session decline, which is weak sentiment evidence on its own. [N3] presents a contested strategic issue rather than a clear positive or negative outcome. [N4] flags renewed litigation, but the h…
+- Technicals: neutral (conf 0.30) — Candle: evening_star: bearish (fired); Golden/Death cross: bullish (SMA50&gt;SMA200); Williams %R(14): bullish (&lt;-80)
+    why: Rule-based synthesis (no LLM). Daily indicator skew -0.16 (net -0.18 of bull 0.48 / bear 0.66, 7 signals fired), multi-timeframe confluence -0.08, Kronos direction +1.00 → score +0.04 vs ±0.15 → neutral. Confidence 0.30.
+    numbers: RSI14 41.2 · MACD hist -0.61 · ADX 10.4 · ATR% 2.33 · vol20d 22.8% · net bias -0.18
+- Bull (final round): buy (conf 0.58)
+    strongest evidence: Fundamentals are strongly bullish: revenue grew 19.6% YoY to $200.61B, quarterly net income rose 244.9% to $62.65B, and operating margin was 13.7%, with TTM free cash flow of $161.40B.
+    why: The bull case is strongest in the fundamentals: latest-quarter revenue reached $200.61B (+19.6% YoY), net income $62.65B (+244.9%), and diluted EPS rose 242.3%; a 13.7% operating margin and $161.40B TTM free cash flow reinforce the growth and cash-generation picture. Leverage is…
+- Bear (final round): sell (conf 0.28)
+    strongest evidence: The short-term technical picture is distinctly weak: close $246.15 is below EMA9/21/50 ($250.67/$253.23/$254.17) and 20-day VWAP ($253.28), with a fired evening star (bear-ringer 1.75) and MACD histogram worsening from …
+    why: The bear case is weak against fundamentals confidence 0.83 bullish: revenue rose 19.6% to $200.61B, net income 244.9%, operating margin is 13.7%, and TTM FCF is $161.40B. Still, near-term price action argues caution: AMZN at $246.15 sits below EMA9/21/50 ($250.67/$253.23/$254.17…
+
+## Multi-Horizon Forecast (deterministic, no-LLM projections)
+  1-day:      flat  p_up=0.48  expected -0.05%  band [p10=-2.85%, p90=+2.75%]  conf 0.52
+  1-week:     flat  p_up=0.48  expected +1.44%  band [p10=-4.83%, p90=+7.70%]  conf 0.80
+  1-month:    flat  p_up=0.52  expected +1.25%  band [p10=-11.59%, p90=+14.08%]  conf 0.67
+Prefer setups where 1d AND 1w agree in direction. If they disagree,
+trust 1w (more predictable) unless you can name a specific 1d catalyst.
+
+## Blind Judge Verdict (bias-corrected — weight this heavily)
+Winner (blind): B  -&gt;  actual side: bull
+Confidence: 0.57
+Key factor: B&#x27;s fuller, balanced technical context (EMA200, SMA50&gt;SMA200, positive OBV) alongside the shared strong fundamental metrics makes its weighing of the evidence marginally stronger.
+Reasoning: Argument B is slightly more evidence-supported because it integrates the strong stated fundamentals—revenue +19.6% to $200.61B, net income +244.9% to $62.65B, 13.7% operating margin, and TTM FCF $161.40B—with countervailing technical evidence rather than treating short-term weakness as decisive. Argument A accurately highlights close $246.15 below EMA9/21/50 and VWAP $253.28, the worsening MACD histogram (-0.415 to -0.614), and the fired evening star, but it does not establish that these outweigh the fundamental evidence; it also acknowledges Kronos +2.20%. B adds relevant counterweights—price above EMA200, SMA50&gt;SMA200, and positive OBV slope—while appropriately noting low ADX 10.43 and wide Kronos uncertainty 0.0223. The advantage is modest because both arguments rely on the same fundamentals and both characterize sentiment and technical confidence as neutral.
+
+## Volatility for stop-sizing
+ATR% (current): 2.33%
+  - Suggested stop_loss_pct: 0.0467 (2.0×ATR)
+  - Suggested take_profit_pct: 0.0934 (2.0R)
+  - Suggested trailing_stop_atr: 3.0
+  - Suggested time_stop_bars: 20
+  - Round-trip cost (decimal): 0.0010
+
+## Risk Manager Constraint
+Max position size: 0.1969
+Veto: False
+Risk reasoning: Rule-based risk (no LLM): plan sizes 8 shares, $91.93 at risk, notional $1969.2 = 19.7% of $10,000 equity. No hard risk flag.
+
+Synthesize everything into your final decision INCLUDING the exit plan (stop_loss_pct, take_profit_pct, trailing_stop_atr, time_stop_bars). On HOLD, set all exit fields to null.</pre><h4>What it returned</h4><p>The code replaced the size after this answer. The model wrote 0.1969, shown as <code>sizing_llm_original</code>.</p><pre>{
+  &quot;action&quot;: &quot;buy&quot;,
+  &quot;confidence&quot;: 0.57,
+  &quot;position_size&quot;: 0.0734,
+  &quot;rationale&quot;: &quot;For a 5-day hold, the expected move is +1.44% and the risk/reward is 0.31:1 (1.44% expected upside versus 4.67% stop risk); at 57% confidence the specified trade passes the required expected-value check: 0.57×9.34% &gt; 0.43×4.67% + 0.10%. The 1-week forecast is the best horizon match (p_up 0.48, confidence 0.80, range -4.83% to +7.70%); 1-day is nearly flat at -0.05%, so near-term direction is not strongly confirmed. Fundamentals are supportive: revenue +19.6% to $200.61B, net income +244.9% to $62.65B, 13.7% operating margin, and $161.40B TTM FCF. Sentiment and rule-based technicals are neutral; bearish near-term evidence includes close $246.15 below EMA9/21/50 and VWAP, a fired evening star, and MACD hist -0.61. Counterweights include SMA50&gt;SMA200, price above EMA200, and positive OBV. The debate Bull was 0.58 versus Bear 0.28; the Blind Judge narrowly favored the bull-side argument (0.57), citing that fuller balanced technical context alongside fundamentals, so confidence remains moderate. Kronos direction is +1.00 (forecast uncertainty 0.0223). Risk Manager did not veto and caps size at 0.1969; position is set at that maximum. Exit plan uses the supplied volatility settings.&quot;,
+  &quot;dissent_notes&quot;: &quot;Forecast expected gain is modest versus the prescribed stop distance, and technical weakness plus neutral sentiment leave meaningful short-horizon downside risk.&quot;,
+  &quot;stop_loss_pct&quot;: 0.0467,
+  &quot;take_profit_pct&quot;: 0.0934,
+  &quot;trailing_stop_atr&quot;: 3.0,
+  &quot;time_stop_bars&quot;: 20,
+  &quot;sizing_llm_original&quot;: 0.1969
+}</pre></details>
+</main></body></html>

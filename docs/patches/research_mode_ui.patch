@@ -1,0 +1,288 @@
+diff --git a/frontend/src/components/CommitteeBand.tsx b/frontend/src/components/CommitteeBand.tsx
+index cbbb844..4ce7f27 100644
+--- a/frontend/src/components/CommitteeBand.tsx
++++ b/frontend/src/components/CommitteeBand.tsx
+@@ -160,7 +160,7 @@ export default function CommitteeBand({
+ 
+   return (
+     <Panel
+-      title={`${ticker} · committee`}
++      title={`${ticker} · research desk`}
+       right={
+         <div className="flex items-center gap-2">
+           {done && state.persisted && <Chip tone="neutral">journalled</Chip>}
+@@ -237,8 +237,8 @@ export default function CommitteeBand({
+         {!runId && !shown && !launchErr && (
+           <Empty>
+             {held
+-              ? "no committee run yet. click Deep research to ask the agents whether to stay in or exit."
+-              : "no committee run yet. pick a holding horizon above, then click Deep research."}
++              ? "no research yet. click Deep research for the chart, forecast, both sides and a risk brief."
++              : "no research yet. pick a holding horizon above, then click Deep research."}
+           </Empty>
+         )}
+         {runId && (running || state.status === "error") && (
+@@ -256,13 +256,23 @@ export default function CommitteeBand({
+         {shown && (
+           <div className={`space-y-3 transition-opacity duration-200 ${running ? "pointer-events-none opacity-50" : ""}`}>
+             <div className="flex flex-wrap items-center gap-2 border border-hairline bg-panel-2 px-2 py-1.5">
+-              <span className="label-micro text-faint">final</span>
+-              <Chip tone={verdictTone(shown.record.final_decision?.action ?? null, held ? "manage" : "entry")}>
+-                {verdictLabel(shown.record.final_decision?.action ?? null, held ? "manage" : "entry")}
+-              </Chip>
+-              {shown.horizonText && <span className="text-[11px] text-faint">· {shown.horizonText}</span>}
+-              <CalibratedChip rawConfidence={shown.record.final_decision?.confidence ?? null} />
+-              <span className="ml-auto">
++              {shown.record.risk_brief !== undefined ? (
++                <>
++                  <span className="label-micro text-faint">research brief</span>
++                  <Chip tone="neutral">both sides below · you decide</Chip>
++                  {shown.horizonText && <span className="text-[11px] text-faint">· {shown.horizonText}</span>}
++                </>
++              ) : (
++                <>
++                  <span className="label-micro text-faint">final</span>
++                  <Chip tone={verdictTone(shown.record.final_decision?.action ?? null, held ? "manage" : "entry")}>
++                    {verdictLabel(shown.record.final_decision?.action ?? null, held ? "manage" : "entry")}
++                  </Chip>
++                  {shown.horizonText && <span className="text-[11px] text-faint">· {shown.horizonText}</span>}
++                  <CalibratedChip rawConfidence={shown.record.final_decision?.confidence ?? null} />
++                </>
++              )}
++              {shown.record.risk_brief === undefined && <span className="ml-auto">
+                 <OverrideButton
+                   ticker={ticker}
+                   asOf={shown.record.date}
+@@ -270,7 +280,7 @@ export default function CommitteeBand({
+                   runId={shown.record.run_id ?? shown.runId}
+                   journalPath={shown.journalPath}
+                 />
+-              </span>
++              </span>}
+             </div>
+             <RecordView
+               key={shown.runId}
+diff --git a/frontend/src/components/PipelineRail.tsx b/frontend/src/components/PipelineRail.tsx
+index 8a07e35..1177457 100644
+--- a/frontend/src/components/PipelineRail.tsx
++++ b/frontend/src/components/PipelineRail.tsx
+@@ -6,11 +6,9 @@ type RailNode = {
+   group: "gate" | "analyst" | "forecast" | "debate" | "judge" | "risk" | "decision" | "short";
+ };
+ 
+-/* Exact node IDs as registered in argos/graph.py, in execution order. */
++/* Exact node IDs as registered in argos/research.py, in execution order. */
+ const N = {
+   data: { id: "data", label: "data", group: "gate" },
+-  exit: { id: "exit_manager", label: "exit", group: "gate" },
+-  exitShort: { id: "exit_short_circuit", label: "exit→end", group: "short" },
+   router: { id: "analyst_router", label: "router", group: "gate" },
+   fundamentals: { id: "fundamentals", label: "fund.", group: "analyst" },
+   sentiment: { id: "sentiment", label: "sent.", group: "analyst" },
+@@ -18,10 +16,7 @@ const N = {
+   forecast: { id: "forecast", label: "forecast", group: "forecast" },
+   bull: { id: "bull", label: "bull", group: "debate" },
+   bear: { id: "bear", label: "bear", group: "debate" },
+-  judge: { id: "judge", label: "judge", group: "judge" },
+-  risk: { id: "risk_manager", label: "risk", group: "risk" },
+-  vetoShort: { id: "veto_short_circuit", label: "veto→end", group: "short" },
+-  decision: { id: "portfolio_manager", label: "decision", group: "decision" },
++  risk: { id: "risk_advisor", label: "risk advisor", group: "risk" },
+ } as const satisfies Record<string, RailNode>;
+ 
+ const GROUP_TONE: Record<RailNode["group"], string> = {
+@@ -80,21 +75,20 @@ export default function PipelineRail({ nodes, done }: RailProps) {
+         </span>
+       </div>
+ 
+-      {/* head: data → exit gate → router → analysts(∥) → forecast → bull⇄bear → judge */}
++      {/* data → router → analysts(∥) → forecast → bull⇄bear → risk advisor → trader decides */}
+       <div className="grid min-w-[760px] grid-cols-14 items-center gap-1.5">
+         {box(N.data, 1, 1)}
+-        {box(N.exit, 1, 3)}
+-        {box(N.router, 1, 5)}
+-        {box(N.fundamentals, 2, 5)}
+-        {box(N.sentiment, 2, 7)}
+-        {box(N.technicals, 2, 9)}
+-        {box(N.forecast, 1, 7)}
+-        {box(N.bull, 1, 9)}
+-        {box(N.bear, 1, 11)}
+-        {box(N.judge, 1, 13)}
++        {box(N.router, 1, 3)}
++        {box(N.fundamentals, 2, 3)}
++        {box(N.sentiment, 2, 5)}
++        {box(N.technicals, 2, 7)}
++        {box(N.forecast, 1, 5)}
++        {box(N.bull, 1, 7)}
++        {box(N.bear, 1, 9)}
++        {box(N.risk, 1, 11, 3)}
+ 
+         {/* debate loop arc: bear → bull */}
+-        <div style={{ gridColumn: "9 / span 4", gridRow: 3 }} className="relative h-5">
++        <div style={{ gridColumn: "7 / span 4", gridRow: 3 }} className="relative h-5">
+           <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
+             <defs>
+               <marker id="rail-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+@@ -116,16 +110,7 @@ export default function PipelineRail({ nodes, done }: RailProps) {
+         </div>
+       </div>
+ 
+-      {/* tail: exit/veto short-circuits, risk gate → decision */}
+-      <div className="mt-2 grid min-w-[760px] grid-cols-14 items-center gap-1.5">
+-        {box(N.exitShort, 1, 3, 3)}
+-        {box(N.risk, 1, 7, 3)}
+-        {box(N.vetoShort, 1, 11)}
+-        {box(N.decision, 1, 13)}
+-        <div style={{ gridColumn: "1 / -1", gridRow: 2 }} className="text-center">
+-          <span className="text-[9px] text-faint">exit_short_circuit / veto_short_circuit → END</span>
+-        </div>
+-      </div>
++      <div className="mt-2 text-center text-[10px] text-faint">no judge, no portfolio manager: the trader decides</div>
+     </div>
+   );
+ }
+diff --git a/frontend/src/components/record/RecordView.tsx b/frontend/src/components/record/RecordView.tsx
+index 5d39bba..7cbd590 100644
+--- a/frontend/src/components/record/RecordView.tsx
++++ b/frontend/src/components/record/RecordView.tsx
+@@ -7,6 +7,7 @@ import ForecastPanel from "./ForecastPanel";
+ import { DebateTheater, JudgeCard } from "./DebateAndJudge";
+ import { DecisionHero, ErrorsList, RiskPanel } from "./RiskAndDecision";
+ import JsonDrawer from "./JsonDrawer";
++import RiskBriefPanel from "./RiskBrief";
+ import SummaryCard, { KronosChip, type Mode } from "./SummaryCard";
+ import { isPregateSkip, kronosOffline, pregateReasons } from "../../lib/recordFlags";
+ 
+@@ -93,11 +94,13 @@ export default function RecordView({
+   /** Trader intent — drives the HOLD label (STAND ASIDE vs KEEP HOLDING). */
+   mode?: Mode;
+ }) {
+-  const [expanded, setExpanded] = useState(!summarize);
++  // A research-mode record has no decision to summarise: always show it in full.
++  const research = record.risk_brief !== undefined;
++  const [expanded, setExpanded] = useState(!summarize || research);
+ 
+   return (
+     <div className="space-y-3">
+-      {summarize && (
++      {summarize && !research && (
+         <SummaryCard
+           record={record}
+           horizonLabel={horizonLabel}
+@@ -122,14 +125,18 @@ export default function RecordView({
+               )}
+             </div>
+           )}
+-          <DecisionHero d={record.final_decision} />
++          {!research && <DecisionHero d={record.final_decision} />}
+           <AnalystsRow signals={record.analyst_signals} />
+           <ForecastPanel f={record.multi_horizon_forecast} />
+           <DebateTheater debate={record.debate} transcript={record.debate_transcript ?? []} />
+-          <div className="grid gap-3 lg:grid-cols-2">
+-            <JudgeCard verdict={record.judge_verdict ?? null} />
+-            <RiskPanel risk={record.risk_verdict} />
+-          </div>
++          {research ? (
++            <RiskBriefPanel brief={record.risk_brief ?? null} />
++          ) : (
++            <div className="grid gap-3 lg:grid-cols-2">
++              <JudgeCard verdict={record.judge_verdict ?? null} />
++              <RiskPanel risk={record.risk_verdict} />
++            </div>
++          )}
+           <Composite r={record} />
+           <ErrorsList errors={record.errors} />
+           {record.error && (
+diff --git a/frontend/src/components/record/RiskBrief.tsx b/frontend/src/components/record/RiskBrief.tsx
+new file mode 100644
+index 0000000..ba3f9f4
+--- /dev/null
++++ b/frontend/src/components/record/RiskBrief.tsx
+@@ -0,0 +1,42 @@
++import type { RiskBrief } from "../../types/record";
++import { num } from "../../lib/format";
++import { Chip, Panel } from "../ui";
++
++/* Research mode: the risk advisor flags risks and suggests a size and horizon. The trader decides. */
++export default function RiskBriefPanel({ brief }: { brief: RiskBrief | null }) {
++  return (
++    <Panel title="Risk advisor" right={<Chip tone="neutral">trader decides</Chip>}>
++      {!brief ? (
++        <div className="px-3 py-3 text-[12px] text-bear">Risk advisor did not return a brief (see errors).</div>
++      ) : (
++        <div className="space-y-3 px-3 py-3">
++          <div className="grid grid-cols-3 gap-3">
++            <div>
++              <span className="label-micro">max position</span>
++              <div className="text-[22px] font-bold text-ink tabular-nums">{num(brief.position_pct, 1)}%</div>
++              <div className="text-[10px] text-faint">of portfolio</div>
++            </div>
++            <div>
++              <span className="label-micro">horizon</span>
++              <div className="text-[22px] font-bold text-ink tabular-nums">{brief.horizon_days}d</div>
++              <div className="text-[10px] text-faint">trading days</div>
++            </div>
++            <div>
++              <span className="label-micro">confidence</span>
++              <div className="text-[22px] font-bold text-ink tabular-nums">{num(brief.confidence, 2)}</div>
++            </div>
++          </div>
++          <div>
++            <span className="label-micro">risks</span>
++            <ul className="mt-1 list-disc space-y-1 pl-5 text-[12px] text-ink">
++              {brief.risks.map((r, i) => (
++                <li key={i}>{r}</li>
++              ))}
++            </ul>
++          </div>
++          <p className="text-[12px] text-dim">{brief.reasoning}</p>
++        </div>
++      )}
++    </Panel>
++  );
++}
+diff --git a/frontend/src/types/record.ts b/frontend/src/types/record.ts
+index 3067c94..8966a74 100644
+--- a/frontend/src/types/record.ts
++++ b/frontend/src/types/record.ts
+@@ -202,6 +202,14 @@ export interface OHLCVSummary {
+   last_date: string | null;
+ }
+ 
++export interface RiskBrief {
++  risks: string[];
++  position_pct: number;
++  horizon_days: number;
++  confidence: number;
++  reasoning: string;
++}
++
+ export interface JournalRecord {
+   attempt_id: string | null;
+   attempted_at: string;
+@@ -220,6 +228,8 @@ export interface JournalRecord {
+   debate: Debate | null;
+   debate_transcript: TranscriptEntry[];
+   judge_verdict?: JudgeVerdict | null;
++  /** Research mode only (no judge / PM): risks, % of portfolio, horizon. */
++  risk_brief?: RiskBrief | null;
+   risk_verdict: RiskVerdict | null;
+   final_decision: FinalDecision | null;
+   gate_verdict?: GateVerdict | null;
+diff --git a/server/services/runner.py b/server/services/runner.py
+index 8b9daf1..35e4957 100644
+--- a/server/services/runner.py
++++ b/server/services/runner.py
+@@ -39,9 +39,10 @@ def _get_graph():
+     global _graph
+     with _graph_lock:
+         if _graph is None:
+-            from argos.graph import compile_graph
++            # Research-helper desk: agents research, the trader decides (no judge, no portfolio manager).
++            from argos.research import build_research_graph
+ 
+-            _graph = compile_graph()
++            _graph = build_research_graph().compile()
+         return _graph
+ 
+ 
