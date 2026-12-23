@@ -12,7 +12,7 @@ import protocol_compare as pc  # noqa: E402
 
 OUT = "docs/paper/figures/"
 G, A, R, L, D = "#555555", "#333333", "#777777", "#EBEBEB", "#111111"  # greys only: the report is black and white
-plt.rcParams.update({"font.family": "Times New Roman", "font.size": 8.5, "axes.spines.top": False, "axes.spines.right": False})
+plt.rcParams.update({"font.family": "Calibri", "font.size": 8.5, "axes.spines.top": False, "axes.spines.right": False})
 
 
 def save(fig, name):

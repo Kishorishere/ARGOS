@@ -1,11 +1,11 @@
-// Final report as a Word document in IEEE conference layout (US Letter, two columns, Times, black only).
+// Final report as a Word document in IEEE conference layout (US Letter, two columns, Calibri, black only).
 // Needs the npm package "docx" (set NODE_PATH if it is installed elsewhere).
 // Build: python docs/paper/build_report_figures.py && node docs/paper/build_report.js
 const fs = require("fs"), path = require("path");
-const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, Footer, PageNumber, AlignmentType, HeadingLevel,
+const { ExternalHyperlink, Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, Footer, PageNumber, AlignmentType, HeadingLevel,
   WidthType, BorderStyle, LevelFormat, VerticalAlign, SectionType } = require("docx");
 
-const FONT = "Times New Roman", COL = 5040, FULL = 10440; // 3.5 in columns, 0.25 in gap, 0.625 in side margins
+const FONT = "Calibri", COL = 5040, FULL = 10440; // 3.5 in columns, 0.25 in gap, 0.625 in side margins
 const sections = [];
 let out;
 const section = (columns) => { out = []; sections.push({ columns, children: out }); };
@@ -67,14 +67,14 @@ const FIG = (file, w, caption, alt) => {
 
 // ---------------------------------------------------------------- title
 section(1);
-out.push(new Paragraph({ heading: HeadingLevel.TITLE, text: "Can a Team of AI Agents Call the Market? Building and Testing Argos, a Multi-Agent Trading Research Desk" }));
-[["Kishor Timilsena", {}], ["Fuse-AI Fellowship", { italics: true }], ["kishor.timilsena@fuse.ai", {}]].forEach(([t, o], i) =>
+out.push(new Paragraph({ heading: HeadingLevel.TITLE, text: "Argos: Can a Team of AI Agents Call the Market?" }));
+[["Kishor Timilsena", {}], ["Fuse-AI Fellowship", { italics: true }], ["kishortimilsena2@gmail.com", {}]].forEach(([t, o], i) =>
   out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: i === 2 ? 240 : 0 }, children: [new TextRun({ text: t, size: i ? 20 : 22, ...o })] })));
 
 // ---------------------------------------------------------------- abstract
 section(2);
 const lead = (label, t) => out.push(new Paragraph({ alignment: AlignmentType.BOTH, indent: { firstLine: 202 }, spacing: { after: 100 },
-  children: [new TextRun({ text: `${label}\u2014`, bold: true, italics: true, size: 18 }), ...runs(t, { bold: true, size: 18 })] }));
+  children: [new TextRun({ text: `${label}: `, bold: true, italics: true, size: 18 }), ...runs(t, { bold: true, size: 18 })] }));
 lead("Abstract", 'Several recent papers hand the jobs of a trading firm to language-model agents and report returns far above the market. I built a system of this kind, called Argos, and tested whether it can call the direction of a stock. Argos has three analysts, a time-series forecaster, a bull and a bear who debate, a blind judge, a risk manager and a portfolio manager. A separate signal model makes the same BUY, SELL or HOLD decision at scale. I scored 251,720 decisions by the signal model and 316 by the agents against simple baselines such as holding the stock. The agents were right on 82% of their NVIDIA calls in 2024, but all 17 calls were BUY and holding the stock earned more. Over the 316 decisions they were right on 75.0% of 36 trades, while always saying "up" was right on 72.2%. Under the test conditions of the TradingAgents paper, my system did not reproduce the reported Apple result. The signal model reached an AUC of 0.52 on direction and 0.79 on the size of a move. Of ten ideas for an edge, only a monthly ranking of stocks against each other passed. I found no evidence that the system can call direction, and I now use it as a research assistant.');
 lead("Index Terms", "multi-agent systems, large language models, stock prediction, backtesting, reproducibility");
 
@@ -84,7 +84,7 @@ P("This project started with reading. I was going through papers on finance and 
 P("I liked the idea and wanted to build a better version of it. The results also made me curious. TradingAgents {ta} reports a Sharpe ratio of 8.21 on Apple over three months, while holding the US market from 2019 to 2026 gave about 0.9. I wanted to know whether a system like that would hold up if I built one and tested it for longer.");
 P("I worked on three questions:");
 LI(["Can a team of AI agents call where a stock goes next?", "Do the reported returns survive trading costs, fair baselines and larger samples?", "If direction is out of reach, can anything else about a stock be predicted?"], "q");
-P("The rest of the report covers the system, the tests and the results. Most of the tests failed, and I report those too.");
+P("The rest of the report covers the system, the tests and the results. Most of the tests failed, and I report those too. The code is on GitHub, and the Appendix gives the link and shows where each result is stored.");
 
 // ---------------------------------------------------------------- II
 H1("Related Work");
@@ -211,11 +211,6 @@ P("The price data has problems of its own. The 244 stocks are companies that are
 P("I tested US stocks at horizons of a day, a week and a month, so other markets and trading within the day remain open. I have also not yet checked the position sizes that Argos now suggests against outcomes.");
 
 // ---------------------------------------------------------------- VIII
-H1("Changes Since the Mid-Term Report");
-P("Later work showed that several statements in my mid-term report were wrong. The full list is in the errata file named in the Appendix. The 2024 decisions came from GPT-4o and GPT-4o-mini, and the mid-term report named Gemini models. It also said that Argos had a higher Sharpe ratio than its baselines on three of four stocks. After I fixed an error in the baseline code, it had no advantage over them.");
-P("I had also said that the gap in confidence between bull and bear came from the evidence. The two prompts were not identical and the bear always spoke second, so I cannot claim that. The accuracy gain I reported for the gate on KO came from a simulation with about 11 trades and is preliminary.");
-
-// ---------------------------------------------------------------- IX
 H1("Conclusion");
 P("I built a team of AI agents that works like a trading desk and tested whether it can call the market. It is good at gathering evidence and arguing over it. I found no evidence that it can call direction. My best-looking result, 82% on NVIDIA, earned less than holding the stock, and in a much larger test of 126,226 stock-weeks the size of a move was predictable while its direction was close to a coin flip.");
 P("After this work, when I read about a trading system with a very high return, I look for the length of the test, the trading costs and the return from holding the stock.");
@@ -228,26 +223,30 @@ if (unused.length) throw new Error("never cited: " + unused);
 cited.slice().forEach((k) => out.push(new Paragraph({ children: runs(REFS[k], { size: 16 }), alignment: AlignmentType.LEFT, numbering: { reference: "ref", level: 0 }, spacing: { after: 30 } })));
 section(1);
 H1("Appendix", false);
+out.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { after: 60 }, children: [
+  new TextRun("The code and result files are at "),
+  new ExternalHyperlink({ link: "https://github.com/Kishorishere/ARGOS/tree/lean-research", children: [new TextRun("https://github.com/Kishorishere/ARGOS/tree/lean-research")] }),
+  new TextRun(". The paths below start there.")] }));
 TBL("Where Each Result Is Stored in the Project Repository", [2.2, 7.8], [
   ["Result", "File"],
   ["Test plans and pass rules", "docs/plan/edge_hunt.md; docs/plan/2026\u201112\u201108_decision_autopsy_plan.md"],
   ["Section V-A", "reports/edge_hunt/protocol_compare.md; reports/nasdaq_focus/summary.json"],
   ["Section V-B", "reports/edge_hunt/ta_replication.md"],
   ["Section V-C", "reports/autopsy/two_stock_pooled.md; reports/replay_decision/crwd_kbase/summary.md; reports/brain_v2/summary.md; reports/kronos_rule/summary.md"],
-  ["Section V-D", "reports/signal_census/ml.md; data/cache/signal_panel/ml_oos.pkl"],
+  ["Section V-D", "reports/signal_census/ml.md"],
   ["Section V-E", "reports/edge_hunt/; reports/experiments/book_review.md"],
   ["Section V-F", "reports/debate/summary.md; reports/rejudge/pilot1.md; reports/autopsy/brain_forensics/"],
   ["Mid-term corrections", "docs/paper/ERRATA_midterm.md"],
-  ["Agent decisions", "logs/decisions/"],
+  ["Agent decisions", "logs/decisions/ (not uploaded; available from the author on request)"],
   ["Literature figures", "docs/research/direction_edge_sources.md"]], FULL);
 
 // ---------------------------------------------------------------- document
 const h = (size, before, after, extra = {}) => ({ run: { font: FONT, size, bold: false, italics: false, color: "000000" }, paragraph: { spacing: { before, after }, keepNext: true, ...extra } });
 const num = (reference, text, hanging, size) => ({ reference, levels: [{ level: 0, format: LevelFormat.DECIMAL, text, alignment: AlignmentType.LEFT, style: { run: { size }, paragraph: { indent: { left: hanging, hanging } } } }] });
 const doc = new Document({
-  creator: "Kishor Timilsena", title: "Can a Team of AI Agents Call the Market?",
+  creator: "Kishor Timilsena", title: "Argos: Can a Team of AI Agents Call the Market?",
   hyphenation: { autoHyphenation: true },
-  styles: { default: { document: { run: { font: FONT, size: 20, color: "000000" } },
+  styles: { default: { document: { run: { font: FONT, size: 20, color: "000000" }, paragraph: { spacing: { line: 226 } } },
     title: h(44, 0, 160, { alignment: AlignmentType.CENTER }), heading1: h(20, 180, 80, { alignment: AlignmentType.CENTER }), heading2: h(20, 120, 50) } },
   numbering: { config: [num("q", "%1)", 400, 20), num("ref", "[%1]", 380, 16)] },
   sections: sections.map((s, i) => ({ children: s.children,
