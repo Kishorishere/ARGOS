@@ -173,7 +173,7 @@ def recent_news(ticker: str, days: int = 7, limit: int = 20,
         data = r.json()
     except Exception as e:  # noqa: BLE001
         return {"ticker": ticker.upper(), "from": from_, "to": to,
-                "items": [], "error": f"finnhub_fetch_failed: {e}"}
+                "items": [], "error": f"finnhub_fetch_failed: {e}".replace(key, "***")}  # the failed URL carries the key
 
     if not isinstance(data, list):
         return {"ticker": ticker.upper(), "from": from_, "to": to,

@@ -182,3 +182,14 @@ def test_headline_relevance_filter():
     items = [{"headline": "Oracle closes below $100"}, {"headline": "Market wrap"}]
     kept = relevant_items(items, "ORCL", name="Oracle")
     assert [i["headline"] for i in kept] == ["Oracle closes below $100"] and items[1]["relevant"] is False
+
+
+def test_finnhub_error_hides_the_key(monkeypatch):
+    from argos.data import news
+
+    def boom(*a, **k):
+        raise news.requests.RequestException("500 for url: https://finnhub.io/x?token=SECRETKEY123")
+    monkeypatch.setenv("FINNHUB_API_KEY", "SECRETKEY123")
+    monkeypatch.setattr(news.requests, "get", boom)
+    out = str(news.recent_news("ZZZQ", fresh=True))
+    assert "finnhub_fetch_failed" in out and "SECRETKEY123" not in out
