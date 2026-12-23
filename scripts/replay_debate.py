@@ -15,6 +15,12 @@ Arms (env bundles; see argos/nodes/debate.py for the switches):
   A1  symmetric, BEAR first                               1 round   order effect   (vs A3)
   A2  symmetric, opponent confidence HIDDEN               1 round   anchoring      (vs A3)
   A4  symmetric, ENTITY MASK                              1 round   memorization   (vs A3)
+  C0  A3 again, on the model that answers C3              1 round   same-model baseline for C3
+  C3  symmetric, EVIDENCE CARD in place of the dump       1 round   measured base rates (vs C0)
+  C7  OVERRIDE job + evidence card                        1 round   "a cited reason to move the prior?" (vs C3)
+  C7B C7 with the BEAR first, same debates                1 round   does the concession follow the order? (vs C7)
+  D0  C0 on 8 NEW debates (the next 2 per ticker)         1 round   baseline for D8
+  D8  C7 + CARD_LEAN=band, on the same new debates        1 round   leans with margins, judge rules on lines that count (vs D0)
   A0 round 1 vs A3: prompt-wording effect (round-1 turns don't depend on
   whether a round 2 follows; the judge comparison needs A0 re-judged on round 1).
 
@@ -60,7 +66,7 @@ OUT_TOKENS_DEBATER = 900       # ~400 visible + thinking headroom
 OUT_TOKENS_JUDGE = 400
 
 _BASE = {"DEBATE_PROMPT_SET": "symmetric", "DEBATE_FIRST_SPEAKER": "bull",
-         "DEBATE_SHOW_OPPONENT_CONFIDENCE": "1", "ENTITY_MASK": "0"}
+         "DEBATE_SHOW_OPPONENT_CONFIDENCE": "1", "ENTITY_MASK": "0", "DEBATE_EVIDENCE": "legacy", "CARD_LEAN": "rose"}
 ARMS: dict[str, dict] = {
     "A0": {"rounds": 2, "env": {**_BASE, "DEBATE_PROMPT_SET": "legacy"},
            "question": "replication of the original protocol on the current model"},
@@ -72,6 +78,18 @@ ARMS: dict[str, dict] = {
            "question": "anchoring: opponent's confidence hidden"},
     "A4": {"rounds": 1, "env": {**_BASE, "ENTITY_MASK": "1"},
            "question": "memorization: ticker, company, CEO and dates masked"},
+    # the A3 pilot was answered by gemini-3.5-flash; a card arm on another model needs its own baseline
+    "C0": {"rounds": 1, "env": dict(_BASE), "question": "A3 repeated on the model that answers C3"},
+    "C3": {"rounds": 1, "env": {**_BASE, "DEBATE_EVIDENCE": "card"},
+           "question": "evidence: measured base rates of today's conditions instead of the indicator dump"},
+    "C7": {"rounds": 1, "env": {**_BASE, "DEBATE_EVIDENCE": "card", "DEBATE_PROMPT_SET": "override"},
+           "question": "the debate's job: a cited reason to move the measured prior, not which way"},
+    "C7B": {"rounds": 1, "env": {**_BASE, "DEBATE_EVIDENCE": "card", "DEBATE_PROMPT_SET": "override", "DEBATE_FIRST_SPEAKER": "bear"},
+            "question": "C7 with the bear speaking first: does the concession follow the speaking order or the side?"},
+    # "skip": the next debates per ticker in the same seeded order, so new dates never overlap C0-C7's
+    "D0": {"rounds": 1, "env": dict(_BASE), "skip": 2, "question": "C0 on 8 new debates"},
+    "D8": {"rounds": 1, "env": {**_BASE, "DEBATE_EVIDENCE": "card", "DEBATE_PROMPT_SET": "override", "CARD_LEAN": "band"}, "skip": 2,
+           "question": "C7 with leans on the desk's bands, 95% margins, and a judge that rules only on lines that count"},
 }
 FORCED_ENV = {"EXPERIMENT_PIN_MODELS": "1", "LLM_CACHE_ENABLED": "0", "DEBATE_COMPACT_EVIDENCE": "1",
               "AGENT_MEMO": "0"}
@@ -95,22 +113,27 @@ def _usable(r: Optional[dict]) -> bool:
     return bool(r and r.get("debate") and a.get("technicals") and a.get("sentiment") and a.get("fundamentals"))
 
 
-def select(universe: str, n_per_ticker: int, seed: int = SEED, root: Path | None = None) -> list[dict]:
+def select(universe: str, n_per_ticker: int, seed: int = SEED, root: Path | None = None, skip: int = 0) -> list[dict]:
     root = root or REPO / "logs" / "decisions" / universe
     out = []
     for t in TICKERS:
         recs = [r for r in (_last_record(f) for f in sorted((root / t).glob(f"{t}_*.jsonl"))) if _usable(r)]
         recs.sort(key=lambda r: r["date"])
         random.Random(f"{seed}|{t}").shuffle(recs)
-        out += sorted(recs[:n_per_ticker], key=lambda r: r["date"])
+        out += sorted(recs[skip:skip + n_per_ticker], key=lambda r: r["date"])
     return out
 
 
 # ── state from a journal record ─────────────────────────────────────────────
 
 def initial_state(r: dict) -> dict:
-    a = r["analyst_signals"]
+    from argos.desk_arms import horizon_key
+    from argos.learn import move_size
+    a, days = r["analyst_signals"], (r.get("run_config") or {}).get("horizon_days")
     return {
+        "horizon_days": days,
+        # zero-token look-up, shown on the evidence card only; older journals do not carry it
+        "move_size": r.get("move_size") or move_size.forecast(r["ticker"], r["date"], horizon_key(days)),
         "ticker": r["ticker"], "as_of_date": r["date"],
         "fundamentals_signal": a.get("fundamentals"), "sentiment_signal": a.get("sentiment"),
         "technicals_signal": a.get("technicals"), "kronos_forecast": r.get("kronos_forecast"),
@@ -184,7 +207,7 @@ def replay_one(r: dict, arm: str) -> dict:
     st = initial_state(r)
     calls = []
     start_decision()
-    rec: dict = {"arm": arm, "protocol": proto, "rounds": ARMS[arm]["rounds"],
+    rec: dict = {"arm": arm, "protocol": proto, "rounds": ARMS[arm]["rounds"], "move_size": st["move_size"],
                  "ticker": r["ticker"], "date": r["date"],
                  "source": {"argos_version": r.get("argos_version"),
                             "original_judge": {k: (r.get("judge_verdict") or {}).get(k)
@@ -212,7 +235,7 @@ def replay_one(r: dict, arm: str) -> dict:
                     "verdict": j.get("judge_verdict"), "duration_s": round(time.time() - t0, 2)}
     if not j.get("judge_verdict"):
         rec["error"] = ((j.get("errors") or ["judge returned no verdict"])[0])[:500]
-    rec.update(calls=calls, debate_transcript=st["debate_transcript"],
+    rec.update(calls=calls, debate_transcript=st["debate_transcript"], evidence_card=st.get("evidence_card"),
                debate={"bull": st.get("bull_argument"), "bear": st.get("bear_argument")},
                tokens=snapshot())
     return rec
@@ -313,6 +336,12 @@ def report(arm: str) -> str:
               f"| debaters arguing against their side | {flips} turns |",
               f"| judge picks bull | {bull_wins}/{len(js)} |",
               f"| judge picks Argument A (first listed) | {a_wins}/{len(js)} |"]
+        sups = [t["support"] for x in ok for t in x["debate_transcript"] if "support" in t]     # override arms
+        if sups:
+            leans = [s["mean_lean_pts"] for s in sups if s.get("mean_lean_pts") is not None]
+            L += [f"| turns with no valid cited line | {sum(1 for s in sups if s['unsupported'])}/{len(sups)} |",
+                  f"| mean lean of the cited lines toward the side, points | "
+                  + (f"{sum(leans) / len(leans):+.1f} ({len(leans)} turns) |" if leans else "none scored |")]
         by_t = {}
         for x, d in zip(ok, last):
             if "bull" in d and "bear" in d:
@@ -347,7 +376,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     _apply_env(a.arm)
     from argos.budget import remaining_today
     from argos.model_router import get_model_config
-    debates = select(a.universe, a.n_per_ticker, a.seed)
+    debates = select(a.universe, a.n_per_ticker, a.seed, skip=ARMS[a.arm].get("skip", 0))
     done = _done(LOG_DIR / f"{a.arm}.jsonl")
     todo = [r for r in debates if (r["ticker"], r["date"]) not in done]
     est = sum(estimate(r, a.arm) for r in todo)

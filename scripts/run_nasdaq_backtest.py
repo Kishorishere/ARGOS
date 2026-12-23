@@ -37,7 +37,8 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-load_dotenv(REPO_ROOT / ".env", override=True)
+# DOTENV_OVERRIDE=0: an experiment arm set in the shell (LLM_ROUTE, OPENAI_MODEL...) wins over .env
+load_dotenv(REPO_ROOT / ".env", override=os.environ.get("DOTENV_OVERRIDE", "1") != "0")
 
 # Import after .env is loaded so MARKET is set before argos modules read it.
 from argos.data.kronos_client import check_health as kronos_health  # noqa: E402
@@ -91,6 +92,9 @@ def _parse_args() -> argparse.Namespace:
                         "monthly=every 21st. Wall-time budget scales linearly.")
     p.add_argument("--force", action="store_true",
                    help="Re-run dates that already have a journal file")
+    p.add_argument("--allow-kronos-stub", action="store_true",
+                   help="Proceed without Kronos (forecast missing in the journal). "
+                        "Default: stop with exit code 75 when Kronos is unreachable.")
     p.add_argument("--dry-run", action="store_true",
                    help="Print the plan and exit -- no LLM calls")
     return p.parse_args()
@@ -129,11 +133,53 @@ def _print_plan(tickers: list[str], dates: list[str], output_root: Path) -> None
     logger.info("-" * 60)
 
 
-def _run_one(ticker: str, date: str, graph, output_dir: Path, force: bool) -> str:
-    """Run one (ticker, date). Returns 'processed' | 'skipped' | 'errored'."""
+KRONOS_DOWN_EXIT = 75  # EX_TEMPFAIL: restart Colab, then re-run the same command
+
+
+class KronosDown(RuntimeError):
+    """Kronos is unreachable and this run does not allow stubbed forecasts."""
+
+
+def _kronos_down_banner(detail: str) -> None:
+    url = os.environ.get("KRONOS_ENDPOINT_URL") or "(KRONOS_ENDPOINT_URL not set)"
+    logger.error("=" * 60)
+    logger.error("KRONOS DOWN: %s", detail)
+    logger.error("  endpoint: %s", url)
+    logger.error("  Re-run the Colab notebook (the ngrok domain stays the same), then")
+    logger.error("  re-run this exact command: finished dates are skipped.")
+    logger.error("=" * 60)
+
+
+def _require_kronos() -> None:
+    """Fresh (uncached) health check. Raises KronosDown."""
+    url = os.environ.get("KRONOS_ENDPOINT_URL")
+    if not url:
+        raise KronosDown("KRONOS_ENDPOINT_URL not set")
+    try:
+        kronos_health(url, timeout=8)
+    except Exception as e:  # noqa: BLE001
+        raise KronosDown(f"health check failed: {str(e).splitlines()[0][:160]}") from e
+
+
+def _kronos_missing(final_state: dict) -> str | None:
+    """The technicals node records 'kronos_unavailable: ...' when it ran without
+    a forecast. Return that message, or None if the forecast was present."""
+    for err in final_state.get("errors") or []:
+        if isinstance(err, str) and err.startswith("kronos_unavailable"):
+            return err
+    return None
+
+
+def _run_one(ticker: str, date: str, graph, output_dir: Path, force: bool,
+             allow_stub: bool = False) -> str:
+    """Run one (ticker, date). Returns 'processed' | 'skipped' | 'errored'.
+    Raises KronosDown (unless allow_stub) when Kronos is unreachable before or
+    during the decision."""
     if date_already_journalled(output_dir, ticker, date) and not force:
         logger.info("  v cached journal: %s @ %s", ticker, date)
         return "skipped"
+    if not allow_stub:
+        _require_kronos()  # before spending tokens on this date
 
     t0 = time.time()
     try:
@@ -157,9 +203,18 @@ def _run_one(ticker: str, date: str, graph, output_dir: Path, force: bool) -> st
             logger.warning("  no final decision: %s @ %s", ticker, date)
 
         record = build_record(ticker, date, final_state, ohlcv_summary, duration)
+        missing = _kronos_missing(final_state)
+        if missing and not allow_stub:
+            # The tunnel died mid-decision. Keep the record for audit (tokens
+            # were spent), but outside the journal so a resume re-runs the date.
+            append_record({**record, "aborted": "kronos_unavailable_mid_decision"},
+                          output_dir / "_aborted", ticker, date)
+            raise KronosDown(f"lost mid-decision on {ticker} @ {date}: {missing}")
         append_record(record, output_dir, ticker, date)
         return "processed"
 
+    except KronosDown:
+        raise
     except Exception as e:  # noqa: BLE001
         duration = time.time() - t0
         logger.error("  x %s @ %s failed: %s", ticker, date, e)
@@ -198,13 +253,17 @@ def main():
         return
 
     kronos_url = os.environ.get("KRONOS_ENDPOINT_URL")
-    if kronos_url:
-        try:
-            health = kronos_health(kronos_url)
-            logger.info("Kronos endpoint OK: model=%s device=%s",
-                        health.get("model"), health.get("device"))
-        except Exception as e:  # noqa: BLE001
-            logger.warning("Kronos endpoint unreachable: %s — forecasts stubbed", e)
+    try:
+        _require_kronos()
+        health = kronos_health(kronos_url)
+        logger.info("Kronos endpoint OK: model=%s device=%s",
+                    health.get("model"), health.get("device"))
+    except KronosDown as e:
+        if not args.allow_kronos_stub:
+            _kronos_down_banner(str(e))
+            sys.exit(KRONOS_DOWN_EXIT)
+        logger.warning("Kronos unreachable (%s): --allow-kronos-stub set, journals "
+                       "will carry no forecast", e)
 
     graph = compile_graph()
 
@@ -217,7 +276,15 @@ def main():
         logger.info("=" * 60)
         for di, date in enumerate(dates, 1):
             logger.info("[%s %d/%d] %s", ticker, di, len(dates), date)
-            outcome = _run_one(ticker, date, graph, ticker_dir, args.force)
+            try:
+                outcome = _run_one(ticker, date, graph, ticker_dir, args.force,
+                                   allow_stub=args.allow_kronos_stub)
+            except KronosDown as e:
+                logger.info("Stopped at %s @ %s: processed=%d, skipped=%d, errored=%d",
+                            ticker, date, counts["processed"], counts["skipped"],
+                            counts["errored"])
+                _kronos_down_banner(str(e))
+                sys.exit(KRONOS_DOWN_EXIT)
             counts[outcome] += 1
 
     total_s = time.time() - total_start

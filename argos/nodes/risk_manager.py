@@ -65,8 +65,15 @@ def _rules_verdict(state: FuseState) -> dict:
         settings = get_settings()
         plan_kw = {}
     try:
+        from argos.desk_arms import risk_hold
+        if risk_hold() == "horizon":
+            settings = settings.model_copy(update={"time_stop_bars": int(state.get("horizon_days") or 5)})
         plan = build_plan(state["ticker"], settings, as_of=state["as_of_date"], **plan_kw)
     except Exception as e:  # noqa: BLE001
+        from argos.desk_arms import desk_style
+        if desk_style() == "trader":  # no plan is not a reason to stand aside; _finalize sizes from the fallback
+            return {"veto": False, "max_position_size": 0.0, "normal_size": 0.0, "mode": "rules",
+                    "plan_flags": ["plan_unavailable"], "reasoning": f"Trade plan unavailable ({e})."}
         return {"veto": False, "max_position_size": 0.0, "mode": "rules",
                 "reasoning": f"Rule-based risk: trade plan unavailable ({e}); no size approved.",
                 "risk_factors": ["plan_unavailable"]}
@@ -75,6 +82,10 @@ def _rules_verdict(state: FuseState) -> dict:
     high = [w for w in plan.get("warnings") or [] if w.get("severity") == "high"]
     veto_codes = {"zero_shares", "earnings_inside_hold"}
     veto = any(w.get("code") in veto_codes for w in high)
+    from argos.desk_arms import desk_style
+    trader = desk_style() == "trader"
+    if trader:  # plan warnings become flags that shrink the size in _finalize
+        veto = False
     factors = [w["code"] for w in (plan.get("warnings") or [])][:3]
     reasoning = (
         f"Rule-based risk (no LLM): plan sizes {plan.get('shares')} shares, "
@@ -86,7 +97,9 @@ def _rules_verdict(state: FuseState) -> dict:
     return {"veto": veto, "max_position_size": 0.0 if veto else round(size, 4),
             "reasoning": reasoning, "risk_factors": factors, "mode": "rules",
             "plan_id": plan.get("plan_id") or plan.get("id"),
-            "account": "experiment_default" if plan_kw else "live_settings"}
+            "account": "experiment_default" if plan_kw else "live_settings",
+            "plan_hold_bars": int(settings.time_stop_bars),
+            **({"normal_size": round(size, 4), "plan_flags": [w["code"] for w in high]} if trader else {})}
 
 
 def _market() -> str:
@@ -195,11 +208,37 @@ def _finalize(state: FuseState, verdict_dict: dict, base_veto: bool, prompts: di
     # always a HARD single-vote veto because ex-dates are certain.
     votes = _compute_rule_votes(state, verdict_dict)
     veto_count = sum(1 for v in votes if v["veto"])
+    from argos.desk_arms import TRADER_MIN_SIZE_FRAC, desk_style, trader_size
+    if desk_style() == "trader":
+        # DESK_STYLE=trader: no veto; every fired vote and plan warning is a flag
+        # that shrinks the size, never below TRADER_MIN_SIZE_FRAC of normal.
+        flags = list(verdict_dict.get("plan_flags") or []) + [
+            v["name"] for v in votes if v["veto"] and v["name"] not in ("plan", "llm")]
+        verdict_dict.update(veto=False, veto_votes=votes, veto_count=veto_count, risk_flags=flags,
+                            max_position_size=round(trader_size(float(verdict_dict.get("normal_size")
+                                                                      or verdict_dict.get("max_position_size") or 0), flags), 4),
+                            size_rule=f"normal x 0.75 per flag, floor {TRADER_MIN_SIZE_FRAC:.0%} of normal")
+        verdict_dict["reasoning"] = (verdict_dict.get("reasoning") or "") + (
+            f" Trader desk: {len(flags)} risk flag(s) ({', '.join(flags) or 'none'}) shrink the size "
+            f"to {verdict_dict['max_position_size']:.1%}; no veto.")
+        existing_prompts = dict(state.get("analyst_prompts") or {})
+        return {"risk_verdict": verdict_dict,
+                "analyst_prompts": {**existing_prompts, "risk_manager": prompts}}
     veto_threshold = _threshold_for(votes)
     corporate_action_veto = any(
         v["name"] == "corporate_action_nearby" and v["veto"] for v in votes
     )
     final_veto = veto_count >= veto_threshold or corporate_action_veto
+    from argos.desk_arms import risk_veto_scope
+    if risk_veto_scope() == "hard":
+        # F1: only hard facts block. Rules mode's own veto is zero shares /
+        # earnings inside the hold; an LLM risk veto is an opinion, so advisory.
+        panel_veto = final_veto
+        final_veto = corporate_action_veto or (verdict_dict.get("mode") == "rules" and base_veto)
+        verdict_dict["veto_scope"] = "hard"
+        verdict_dict["panel_veto_would_have_been"] = panel_veto
+        verdict_dict["advisory_votes"] = [v["name"] for v in votes if v["veto"]]
+        base_veto = final_veto  # keep the size cap; do not zero it for advisory votes
     verdict_dict["veto"] = final_veto
     verdict_dict["veto_votes"] = votes
     verdict_dict["veto_count"] = veto_count

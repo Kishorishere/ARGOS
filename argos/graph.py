@@ -292,6 +292,8 @@ def create_initial_state(
         multi_horizon_forecast=None,
         gate_verdict=None,
         pregate_verdict=None,
+        move_size=None,
+        evidence_card=None,
         force_committee=False,
         judge_verdict=None,
         risk_verdict=None,

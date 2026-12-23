@@ -20,6 +20,11 @@ value so the skip is auditable and the gate's recall can be measured.
 
 Toggle: PREGATE_ENABLED=0 restores the old always-convene behaviour (the
 ablation arm for gate_on vs gate_off comparisons).
+
+COMMITTEE_GATE=move_size replaces the trigger rules above with one measured
+number: convene only when the walk-forward move-size forecast says a trade
+could beat HOLD (argos.learn.move_size). The forecast is put in the state and
+the journal on every run, whichever gate is in use.
 """
 from __future__ import annotations
 
@@ -135,13 +140,42 @@ def evaluate(state: FuseState) -> dict:
             "checks": checks}
 
 
+def _move_size_verdict(state: FuseState, forecast: dict | None) -> dict:
+    """COMMITTEE_GATE=move_size. Fails open: no forecast means convene."""
+    reasons: list[str] = []
+    if state.get("force_committee"):
+        reasons.append("forced by caller")
+    try:
+        from argos.nodes.exit_manager import _find_open_position
+        if _find_open_position(state):
+            reasons.append("open position — always review")
+    except Exception:  # noqa: BLE001
+        pass
+    if forecast is None:
+        reasons.append("no move-size forecast for this stock and date — cannot judge, convening")
+    else:
+        numbers = (f"P(up beyond the band) {forecast['p_up']:.0%}, P(down beyond the band) {forecast['p_dn']:.0%}, "
+                   f"P(beyond the critical level) {forecast['p_big']:.0%} over {forecast['horizon']}")
+        if forecast["gate_open"]:
+            reasons.insert(0, f"move-size gate open: {numbers}")
+    proceed = bool(reasons)
+    if not proceed:
+        reasons = [f"move-size gate closed: {numbers}. HOLD is the call most likely to be scored right"]
+    return {"proceed": proceed, "source": "move_size_gate", "reasons": reasons, "checks": {"move_size": forecast}}
+
+
 def pregate_node(state: FuseState) -> dict:
-    verdict = evaluate(state)
+    from argos import desk_arms
+    from argos.learn import move_size
+    forecast = move_size.forecast(state["ticker"], state["as_of_date"],
+                                  desk_arms.horizon_key(state.get("horizon_days")))
+    verdict = (_move_size_verdict(state, forecast) if desk_arms.committee_gate() == "move_size"
+               else evaluate(state))
     logger.info("Pre-gate %s for %s @ %s — %s",
                 "PROCEED" if verdict["proceed"] else "SKIP",
                 state.get("ticker"), state.get("as_of_date"),
                 "; ".join(verdict["reasons"])[:160])
-    return {"pregate_verdict": verdict}
+    return {"pregate_verdict": verdict, "move_size": forecast}
 
 
 def should_skip_committee(state: FuseState) -> str:
@@ -156,7 +190,7 @@ def pregate_hold(state: FuseState) -> dict:
     v = state.get("pregate_verdict") or {}
     reasons = v.get("reasons") or []
     return {
-        "gate_verdict": {"proceed": False, "source": "pregate", "confidence": 0.0,
+        "gate_verdict": {"proceed": False, "source": v.get("source", "pregate"), "confidence": 0.0,
                          "triggers": [], "reasons": reasons,
                          "reasoning": "; ".join(reasons)},
         "final_decision": {

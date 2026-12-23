@@ -47,6 +47,8 @@ def _format_prompt(state: FuseState) -> str:
 # ~400 bars for long-lookback indicators, so cap what we send to Kronos to
 # keep forecasts comparable with earlier journals.
 KRONOS_CONTEXT_BARS = int(os.environ.get("KRONOS_CONTEXT_BARS", "64"))
+# Per-call timeout. Kronos-base on a Colab CPU is far slower than a T4 (2026-12-08).
+KRONOS_TIMEOUT_S = int(os.environ.get("KRONOS_TIMEOUT_S", "180"))
 
 
 def _fetch_kronos_forecast(state: FuseState) -> tuple[dict | None, str | None]:
@@ -60,6 +62,20 @@ def _fetch_kronos_forecast(state: FuseState) -> tuple[dict | None, str | None]:
         availability, fetch_forecast, fetch_forecast_with_uncertainty,
         mark_unavailable,
     )
+
+    # KRONOS_REPLAY_ROOT: reuse the forecast journalled by a paired arm, so two
+    # arms differ only in what they test (CUDA sampling is not deterministic).
+    replay_root = os.environ.get("KRONOS_REPLAY_ROOT")
+    if replay_root:
+        import json
+        from pathlib import Path
+        t, d = state["ticker"].upper(), str(state["as_of_date"])[:10]
+        p = Path(replay_root) / t / f"{t}_{d}.jsonl"
+        lines = [ln for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()] if p.exists() else []
+        fc = json.loads(lines[-1]).get("kronos_forecast") if lines else None
+        if not fc:
+            return None, f"kronos_unavailable: no journalled forecast at {p}"
+        return {**fc, "replayed_from": str(p)}, None
 
     endpoint_url = os.environ.get("KRONOS_ENDPOINT_URL")
     ok, detail = availability(endpoint_url)
@@ -81,7 +97,7 @@ def _fetch_kronos_forecast(state: FuseState) -> tuple[dict | None, str | None]:
                 pred_len=10,
                 freq="B",
                 n_samples=KRONOS_UNCERTAINTY_SAMPLES,
-                timeout=30,
+                timeout=KRONOS_TIMEOUT_S,
             ), None
         return fetch_forecast(
             endpoint_url=endpoint_url,
@@ -89,7 +105,7 @@ def _fetch_kronos_forecast(state: FuseState) -> tuple[dict | None, str | None]:
             ohlcv_records=ohlcv_records,
             pred_len=10,
             freq="B",
-            timeout=30,
+            timeout=KRONOS_TIMEOUT_S,
         ), None
     except Exception as e:  # noqa: BLE001
         msg = str(e).splitlines()[0][:160]
@@ -175,6 +191,9 @@ def technicals_node(state: FuseState) -> dict:
 
     try:
         kronos_forecast, kronos_err = _fetch_kronos_forecast(state)
+        from argos.desk_arms import read_kronos
+        closes = [float(r["close"]) for r in (state.get("ohlcv_window") or {}).get("ohlcv", [])]
+        kronos_forecast = read_kronos(kronos_forecast, closes)     # BRAIN_KRONOS tier / hint
 
         # Default: deterministic synthesis of the numbers above (0 tokens).
         # TECHNICALS_MODE=llm restores the LLM analyst (ablation arm).

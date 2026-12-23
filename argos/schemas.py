@@ -98,6 +98,15 @@ class DebateArgument(BaseModel):
     )
 
 
+class CitedDebateArgument(DebateArgument):
+    """DEBATE_PROMPT_SET=override: the same argument plus the ids of the evidence lines it rests on."""
+
+    evidence_ids: list[str] = Field(
+        default_factory=list,
+        description="Ids of the evidence lines this argument rests on (E3, M1, K1, N2, ...); empty when none supports it",
+    )
+
+
 # ── Multi-horizon forecast (P17) ────────────────────────────────────────────
 
 class HorizonForecast(BaseModel):
@@ -196,6 +205,16 @@ class JudgeVerdict(BaseModel):
 
 # ── Risk Manager ─────────────────────────────────────────────────────────────
 
+class RiskBrief(BaseModel):
+    """Research-mode risk advisor: flags risks and suggests a size and horizon. The trader decides."""
+
+    risks: list[str] = Field(min_length=1, max_length=5, description="Specific risks, most serious first")
+    position_pct: float = Field(ge=0.0, le=100.0, description="Suggested maximum position, % of portfolio")
+    horizon_days: int = Field(ge=1, le=365, description="Suggested holding horizon in trading days")
+    confidence: float = Field(ge=0.0, le=1.0, description="Confidence in this risk assessment")
+    reasoning: str = Field(description="Why these risks, this size and this horizon")
+
+
 class RiskVerdict(BaseModel):
     """Output schema for the Risk Manager."""
 
@@ -268,6 +287,42 @@ class FinalDecision(BaseModel):
         description="Kelly-fractional sizing breakdown (populated by node)")
     sizing_llm_original: Optional[float] = Field(default=None,
         description="What the LLM originally guessed before Kelly override")
+
+
+class ZoneProbabilities(BaseModel):
+    """PM's probability for each 3-band zone of the trader's horizon
+    (PM_BANDS arm). The five numbers should sum to 1; the node normalizes."""
+
+    p_up: float = Field(ge=0.0, le=1.0, description="P(move >= +critical %)")
+    p_gray_up: float = Field(ge=0.0, le=1.0, description="P(+hold band % < move < +critical %)")
+    p_flat: float = Field(ge=0.0, le=1.0, description="P(move inside the HOLD band, -band..+band)")
+    p_gray_down: float = Field(ge=0.0, le=1.0, description="P(-critical % < move < -hold band %)")
+    p_down: float = Field(ge=0.0, le=1.0, description="P(move <= -critical %)")
+
+
+class FinalDecisionZones(FinalDecision):
+    """FinalDecision plus zone probabilities. A separate class so the legacy
+    arm sends the LLM the exact same tool schema as before."""
+
+    zone_probs: ZoneProbabilities = Field(
+        description="Your probability for each zone of the trader's horizon; must sum to 1")
+    decision_trace: Optional[dict[str, Any]] = Field(default=None,
+        description="Populated by node: LLM action vs rule action and expected scores")
+
+
+class AgentFinding(BaseModel):
+    """One committee member's evidence as the PM read it, with its numbers."""
+
+    agent: str = Field(description="fundamentals | sentiment | technicals | kronos | bull | bear | judge | risk | move_size")
+    direction: Literal["bullish", "bearish", "neutral"]
+    finding: str = Field(description="What it found, quoting its numbers")
+
+
+class FinalDecisionTrader(FinalDecisionZones):
+    """DESK_STYLE=trader: zone probabilities plus one line per agent with its numbers."""
+
+    agent_findings: list[AgentFinding] = Field(
+        description="One entry per committee member whose output you used, with its numbers")
 
 
 # ── Daily brief summary (optional, BRIEF_LLM_SUMMARY=1) ─────────────────────

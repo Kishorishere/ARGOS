@@ -34,7 +34,7 @@ import logging
 import os
 import time
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
@@ -203,18 +203,20 @@ class Form4Event:
     security_title: Optional[str]
     accession: str
     url: str
+    transaction_code: Optional[str] = None   # "P" open-market purchase, "S" open-market sale, "A" grant, "F" tax ...
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-def _form4_doc_url(cik: int, accession_no: str) -> str:
-    """The Form 4 filing index lists documents; we want the primary XML.
-    Convention: `primary_doc.xml` lives in the filing's accession folder.
-    Accession numbers come with dashes in submissions.json; folders use
-    the no-dash variant."""
+def _form4_doc_url(cik: int, accession_no: str, primary_doc: Optional[str] = None) -> str:
+    """The filing's raw Form 4 XML. submissions.json names each filing's primary
+    document, often as an XSL-rendered view ("xslF345X06/wk-form4_<n>.xml"); the
+    raw XML is the same file name in the accession folder. Accession numbers come
+    with dashes in submissions.json; folders use the no-dash variant."""
     folder = accession_no.replace("-", "")
-    return f"{BASE_SEC}/Archives/edgar/data/{cik}/{folder}/primary_doc.xml"
+    name = (primary_doc or "primary_doc.xml").rsplit("/", 1)[-1]
+    return f"{BASE_SEC}/Archives/edgar/data/{cik}/{folder}/{name}"
 
 
 def _findtext(node, path) -> Optional[str]:
@@ -259,6 +261,7 @@ def _parse_form4_xml(xml: str, ticker: str, accession: str, filed_at: str, url: 
         direction = _findtext(tx, "transactionAmounts/transactionAcquiredDisposedCode/value")
         date = _findtext(tx, "transactionDate/value")
         sec_title = _findtext(tx, "securityTitle/value")
+        code = _findtext(tx, "transactionCoding/transactionCode")
         try:
             shares = float(shares_text) if shares_text else None
         except ValueError:
@@ -273,14 +276,14 @@ def _parse_form4_xml(xml: str, ticker: str, accession: str, filed_at: str, url: 
             is_director=is_dir, is_officer=is_off, is_ten_percent_owner=is_ten,
             transaction_date=date, transaction_shares=shares, transaction_price=price,
             direction=direction, security_title=sec_title,
-            accession=accession, url=url,
+            accession=accession, url=url, transaction_code=code,
         ))
     return out
 
 
 def recent_form4s(ticker: str, limit: int = 10, max_fetch: int = 20,
                   filed_from: str | None = None,
-                  filed_to: str | None = None) -> list[Form4Event]:
+                  filed_to: str | None = None, stats: Optional[dict] = None) -> list[Form4Event]:
     """Return the latest `limit` non-derivative Form 4 transactions for
     the ticker's issuer. Fetches up to `max_fetch` Form 4 filings
     (each may contain multiple transactions). Empty on any failure.
@@ -301,13 +304,14 @@ def recent_form4s(ticker: str, limit: int = 10, max_fetch: int = 20,
     forms = recent.get("form") or []
     dates = recent.get("filingDate") or []
     accs = recent.get("accessionNumber") or []
+    docs = recent.get("primaryDocument") or [None] * len(forms)
     if not forms:
         return []
 
     # Optional filing-date window (ISO strings compare correctly). The
     # trigger only looks at a 5-day window; without this it downloaded the
     # 25 newest Form-4 XMLs regardless of date (~40s per ticker cold).
-    picks = [(forms[i], dates[i], accs[i]) for i in range(len(forms))
+    picks = [(forms[i], dates[i], accs[i], docs[i]) for i in range(len(forms))
              if forms[i] == "4"
              and (filed_from is None or dates[i] >= filed_from)
              and (filed_to is None or dates[i] <= filed_to)][:max_fetch]
@@ -315,8 +319,10 @@ def recent_form4s(ticker: str, limit: int = 10, max_fetch: int = 20,
         return []
 
     events: list[Form4Event] = []
-    for _form, filed_at, accession in picks:
-        url = _form4_doc_url(cik, accession)
+    if stats is not None:
+        stats["failed"] = 0
+    for _form, filed_at, accession, doc in picks:
+        url = _form4_doc_url(cik, accession, doc)
         cache_path = CACHE_DIR / "form4" / f"{cik}_{accession.replace('-', '')}.xml"
         xml = _cache_read_text(cache_path, FILING_DOC_TTL_S)
         if xml is None:
@@ -325,11 +331,36 @@ def recent_form4s(ticker: str, limit: int = 10, max_fetch: int = 20,
                 _cache_write_text(cache_path, xml)
             except Exception as e:  # noqa: BLE001
                 logger.debug("edgar: fetch Form4 %s/%s failed: %s", cik, accession, e)
+                if stats is not None:
+                    stats["failed"] += 1
                 continue
         events.extend(_parse_form4_xml(xml, ticker, accession, filed_at, url))
         if len(events) >= limit:
             break
     return events[:limit]
+
+
+def insider_activity(ticker: str, as_of: str, days: int = 90) -> Optional[dict]:
+    """Open-market insider purchases (code P) and sales (code S) on Form 4s filed in the `days`
+    before as_of, so a past date sees only what was public then. None when the issuer's
+    recent-filings index does not reach back to the start of the window."""
+    cik = ticker_to_cik(ticker)
+    recent = (((_submissions(cik) if cik else None) or {}).get("filings") or {}).get("recent") or {}
+    start = (date.fromisoformat(as_of) - timedelta(days=days)).isoformat()
+    end = (date.fromisoformat(as_of) - timedelta(days=1)).isoformat()      # filed before the decision date
+    dates = recent.get("filingDate") or []
+    if not dates or min(dates) > start:
+        return None
+    n4 = sum(1 for f, d in zip(recent.get("form") or [], dates) if f == "4" and start <= d <= end)
+    stats: dict = {"failed": 0}
+    ev = recent_form4s(ticker, limit=10**6, max_fetch=n4, filed_from=start, filed_to=end, stats=stats) if n4 else []
+    buys = [e for e in ev if e.transaction_code == "P"]
+    sells = [e for e in ev if e.transaction_code == "S"]
+    return {"window_days": days, "filed_from": start, "filed_to": end, "form4_filings": n4,
+            "purchases": len(buys), "buyers": len({e.reporting_owner for e in buys}),
+            "purchase_value_usd": float(sum((e.transaction_shares or 0) * (e.transaction_price or 0) for e in buys)),
+            "sales": len(sells), "sellers": len({e.reporting_owner for e in sells}),
+            "unreadable": stats["failed"]}       # filings that could not be fetched: the counts are a lower bound
 
 
 # ── Institutional holders (Phase C.2 placeholder) ──────────────────────────

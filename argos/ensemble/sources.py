@@ -175,6 +175,7 @@ def extract_sources(state: dict, horizon: Horizon) -> list[SignalContribution]:
              f"composite bias {net_bias:+.2f}")
 
     # ── Kronos ─────────────────────────────────────────────────────────
+    k0 = len(contribs)
     kd = kronos.get("direction_score")
     if kd is not None:
         _add(contribs, "kronos_direction", kd, horizon, f"kronos dir {kd:+.2f}")
@@ -184,6 +185,11 @@ def extract_sources(state: dict, horizon: Horizon) -> list[SignalContribution]:
     kw = kronos.get("swing_horizon_pct")
     if kw is not None:
         _add(contribs, "kronos_swing_pct", kw, horizon, f"kronos swing {kw:+.2f}%")
+    from argos.desk_arms import kronos_logodds
+    k_total = sum(c.log_odds for c in contribs[k0:])
+    if k_total and kronos_logodds(k_total) != k_total:          # BRAIN_KRONOS=hint: scale the Kronos terms to the cap
+        for c in contribs[k0:]:
+            c.log_odds *= kronos_logodds(k_total) / k_total
 
     # ── MTF confluence + timeframe biases ──────────────────────────────
     confluence = snap.get("confluence") or {}

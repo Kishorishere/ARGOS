@@ -23,6 +23,11 @@ DEFAULT_PRED_LEN = 10  # number of future bars to forecast
 DEFAULT_FREQ = "B"  # business days (Mon-Fri)
 DEFAULT_UNCERTAINTY_SAMPLES = 15  # number of calls for uncertainty estimation
 
+# The endpoint is served from Colab through an ngrok static domain. ngrok's free
+# plan can answer with an HTML interstitial instead of the API; this header
+# tells it to pass the request through.
+REQUEST_HEADERS = {"ngrok-skip-browser-warning": "1"}
+
 
 def get_kronos_endpoint() -> str | None:
     """Read the Kronos endpoint URL from environment."""
@@ -34,7 +39,7 @@ def check_health(endpoint_url: str, timeout: int = 10) -> dict:
 
     Returns the health response dict or raises on failure.
     """
-    resp = requests.get(f"{endpoint_url}/health", timeout=timeout)
+    resp = requests.get(f"{endpoint_url}/health", timeout=timeout, headers=REQUEST_HEADERS)
     resp.raise_for_status()
     return resp.json()
 
@@ -63,6 +68,22 @@ def availability(endpoint_url: str | None = None) -> tuple[bool, str]:
         res = (False, f"health check failed: {str(e).splitlines()[0][:160]}")
     _health_cache[url] = (now, res[0], res[1])
     return res
+
+
+_MODEL_INFO: dict[str, dict] = {}
+
+
+def endpoint_model(endpoint_url: str) -> dict:
+    """Model + device the endpoint reports on /health (cached per process), so
+    every journalled forecast says which Kronos produced it."""
+    if endpoint_url not in _MODEL_INFO:
+        try:
+            h = check_health(endpoint_url, timeout=HEALTH_TIMEOUT_S * 3)
+            _MODEL_INFO[endpoint_url] = {"kronos_model": h.get("model"), "kronos_device": h.get("device"),
+                                         "kronos_max_context": h.get("max_context")}
+        except Exception:  # noqa: BLE001
+            return {"kronos_model": None, "kronos_device": None, "kronos_max_context": None}
+    return _MODEL_INFO[endpoint_url]
 
 
 def mark_unavailable(endpoint_url: str, detail: str) -> None:
@@ -127,6 +148,7 @@ def fetch_forecast(
         f"{endpoint_url}/forecast",
         json=payload,
         timeout=timeout,
+        headers=REQUEST_HEADERS,
     )
     elapsed = time.time() - t0
     resp.raise_for_status()
@@ -284,5 +306,7 @@ def fetch_forecast_with_uncertainty(
         "shape_regime": shape,
         "avg_uncertainty_normalized": round(avg_unc, 4),
         "n_samples": n_collected,
+        "n_samples_requested": n_samples,
         "total_latency_s": round(total_latency, 2),
+        **endpoint_model(endpoint_url),
     }

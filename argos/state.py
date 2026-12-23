@@ -75,6 +75,11 @@ class FuseState(TypedDict, total=False):
     pregate_verdict: dict[str, Any] | None
     # Caller override: convene the committee even if the pre-gate would skip.
     force_committee: bool
+    # Move-size forecast for this stock and date (argos.learn.move_size.forecast),
+    # or None when the stock is not covered. Set by the pre-gate, zero tokens.
+    move_size: dict[str, Any] | None
+    # Base-rate card shown to the debaters under DEBATE_EVIDENCE=card (argos.learn.base_rates.card).
+    evidence_card: dict[str, Any] | None
 
     # --- Blind judge (U1) ---
     judge_verdict: dict[str, Any] | None
@@ -82,6 +87,7 @@ class FuseState(TypedDict, total=False):
     # --- Risk & Decision ---
     risk_verdict: dict[str, Any] | None
     final_decision: dict[str, Any] | None
+    risk_brief: dict[str, Any] | None  # research mode: risk advisor output (argos/research.py)
 
     # --- Audit trail: exact prompts sent to each agent ---
     # Annotated so parallel analyst nodes can each contribute their entry

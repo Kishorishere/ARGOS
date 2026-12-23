@@ -29,6 +29,7 @@ Provider = Literal[
     "sambanova",    # SambaNova
     "nvidia",       # NVIDIA NIM
     "ollama",       # Local via Ollama
+    "openai",       # OpenAI API direct (LLM_ROUTE=openai)
 ]
 
 
@@ -167,6 +168,11 @@ AGENT_MODEL_MAP: dict[str, ModelConfig] = {
     "sentiment":    _build(GEMINI_KEY_OCR2, GEMINI_FLASH,
                            tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
 
+    # Part N experiment (scripts/event_forecast.py): reads the week's headlines and adjusts the
+    # move-size forecast. Same model and chain as the sentiment analyst, which also reads news.
+    "event_reader": _build(GEMINI_KEY_OCR2, GEMINI_FLASH,
+                           tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
+
     # Fast/cheap flash agents
     "technicals":   _build(GEMINI_KEY_OCR3, GEMINI_FLASH,
                            tail=(_GROQ_FALLBACK, _OPENROUTER_FALLBACK)),
@@ -230,15 +236,55 @@ def pinned_config(cfg: ModelConfig) -> ModelConfig:
         f for f in cfg.fallbacks if f.model_name == cfg.model_name and f.provider == cfg.provider))
 
 
+# ── Single-provider route (LLM_ROUTE=openai) ───────────────────────────────
+# Every agent is answered by ONE pinned OpenAI model with NO fallback chain:
+# an experiment arm can never be silently answered by a mix of models, and a
+# failed call fails loudly (journalled) instead of drifting to another provider.
+# Symmetry holds trivially (bull, bear, judge, PM all share the model).
+#   LLM_ROUTE=openai   OPENAI_MODEL=gpt-6-luna (default)
+def llm_route() -> str:
+    return os.environ.get("LLM_ROUTE", "gemini").strip().lower()
+
+
+def openai_model() -> str:
+    return os.environ.get("OPENAI_MODEL", "gpt-6-luna").strip()
+
+
 def get_model_config(agent_name: str) -> ModelConfig:
-    cfg = AGENT_MODEL_MAP[agent_name]
+    if llm_route() == "groq":                    # LLM_ROUTE=groq GROQ_MODEL=<model>: one pinned Groq model, no fallback
+        AGENT_MODEL_MAP[agent_name]
+        return ModelConfig(provider="groq", api_key_env="GROQ_API_KEY",
+                           model_name=os.environ.get("GROQ_MODEL", GROQ_GPT_OSS_20B).strip(), fallbacks=())
+    if llm_route() == "openai":
+        AGENT_MODEL_MAP[agent_name]  # unknown agent names still raise KeyError
+        return ModelConfig(provider="openai", api_key_env="OPENAI_API_KEY",
+                           model_name=openai_model(), base_url=None, fallbacks=())
+    cfg = _gemini_override(AGENT_MODEL_MAP[agent_name])
     return pinned_config(cfg) if models_pinned() else cfg
+
+
+def _gemini_override(cfg: ModelConfig) -> ModelConfig:
+    """GEMINI_MODEL_OVERRIDE=<model>: every agent on that one Gemini model, rotating over each Gemini key once
+    (unset: the per-agent map is unchanged)."""
+    import dataclasses
+    m = os.environ.get("GEMINI_MODEL_OVERRIDE", "").strip()
+    if not m or cfg.provider != "gemini":
+        return cfg
+    seen, fb = {cfg.api_key_env}, []
+    for f in cfg.fallbacks:
+        if f.provider == "gemini" and f.api_key_env not in seen:
+            seen.add(f.api_key_env)
+            fb.append(dataclasses.replace(f, model_name=m, fallbacks=()))
+    return dataclasses.replace(cfg, model_name=m, fallbacks=tuple(fb))
 
 
 def generation_signature(agent_name: Optional[str]) -> str:
     """The generation settings that change an answer without changing the
     prompt — part of the LLM cache key so a different temperature, thinking
     level or output cap never returns a stale answer."""
+    if llm_route() == "openai":
+        return (f"t=default|reasoning={openai_reasoning_effort()}"
+                f"|max_out={os.environ.get('OPENAI_MAX_OUT', '') or 'none'}")
     return f"t={TEMPERATURE}|think={os.environ.get('GEMINI_THINKING', 'low').strip().lower()}"            f"|max_out={max_output_tokens(agent_name)}"
 
 
@@ -259,6 +305,7 @@ MAX_OUTPUT_TOKENS: dict[str, int] = {
     "edge_gate": 768,
     "fundamentals": 1024,
     "sentiment": 1024,
+    "event_reader": 1024,
     "technicals": 1024,
     "exit_manager": 1024,
     "bull": 1536,
@@ -304,6 +351,9 @@ def token_config() -> dict:
         "debate_compact_evidence": os.environ.get("DEBATE_COMPACT_EVIDENCE", "1"),
         "temperature": TEMPERATURE,
         "experiment_pin_models": models_pinned(),
+        "llm_route": llm_route(),
+        "openai_model": openai_model() if llm_route() == "openai" else None,
+        "openai_reasoning_effort": openai_reasoning_effort() if llm_route() == "openai" else None,
         "version": TOKEN_CONFIG_VERSION,
     }
 
@@ -367,10 +417,28 @@ def _make_groq(cfg: ModelConfig, agent_name: Optional[str] = None):
     )
 
 
+def openai_reasoning_effort() -> str:
+    return os.environ.get("OPENAI_REASONING_EFFORT", "low").strip().lower()
+
+
 def _make_openai_compatible(cfg: ModelConfig, agent_name: Optional[str] = None):
-    """OpenAI-compatible providers: OpenRouter, Cerebras, SambaNova, NVIDIA, Ollama."""
+    """OpenAI-compatible providers: OpenRouter, Cerebras, SambaNova, NVIDIA, Ollama,
+    and OpenAI direct."""
     from langchain_openai import ChatOpenAI
     api_key = os.environ.get(cfg.api_key_env) or "not-required"
+    if cfg.provider == "openai":
+        # GPT-6 models are reasoning models: temperature is fixed at the default
+        # (1) and reasoning tokens count against the output cap, so the per-agent
+        # caps sized for non-reasoning models would truncate the JSON. Spend is
+        # bounded by argos.budget instead; OPENAI_MAX_OUT sets an explicit cap.
+        cap_env = os.environ.get("OPENAI_MAX_OUT", "").strip()
+        return ChatOpenAI(
+            model=cfg.model_name, api_key=api_key,
+            # OPENAI_REASONING_EFFORT=none: a non-reasoning model (gpt-4o) rejects the parameter
+            reasoning_effort=None if openai_reasoning_effort() == "none" else openai_reasoning_effort(),
+            max_retries=3, timeout=120,
+            **({"max_completion_tokens": int(cap_env)} if cap_env.isdigit() else {}),
+        )
     cap = max_output_tokens(agent_name)
     return ChatOpenAI(
         model=cfg.model_name, api_key=api_key, base_url=cfg.base_url,
@@ -387,6 +455,7 @@ _DISPATCH = {
     "openrouter": _make_openai_compatible,
     "nvidia":     _make_openai_compatible,
     "ollama":     _make_openai_compatible,
+    "openai":     _make_openai_compatible,   # base_url=None → api.openai.com
 }
 
 
@@ -440,6 +509,12 @@ class FallbackLLM:
         kwargs = dict(user_kwargs)
         if label.startswith("gemini/") or label.startswith("nvidia/"):
             return kwargs  # native structured output works
+        if label.startswith("openai/"):
+            # OpenAI's json_schema mode is strict: it rejects free-form dict
+            # fields (e.g. AnalystSignal.indicator_snapshot, filled by node code).
+            # Tool calling validates the same Pydantic schema without that rule.
+            kwargs.setdefault("method", "function_calling")
+            return kwargs
         kwargs.setdefault("method", "json_schema")
         return kwargs
 

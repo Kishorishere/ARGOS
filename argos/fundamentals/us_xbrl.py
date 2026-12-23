@@ -195,7 +195,8 @@ def _ttm(quarters: list[dict], annuals: list[dict]) -> Optional[dict]:
     return None
 
 
-def _yoy(quarters: list[dict]) -> Optional[float]:
+def _yoy_prev(quarters: list[dict]) -> Optional[dict]:
+    """Same quarter one year earlier (±10 days), or None."""
     if len(quarters) < 2:
         return None
     last = quarters[-1]
@@ -203,7 +204,14 @@ def _yoy(quarters: list[dict]) -> Optional[float]:
     prev = min(quarters[:-1], key=lambda x: abs(_d(x["end"]).toordinal() - tgt))
     if abs(_d(prev["end"]).toordinal() - tgt) > 10 or not prev["val"]:
         return None
-    return (last["val"] - prev["val"]) / abs(prev["val"])
+    return prev
+
+
+def _yoy(quarters: list[dict]) -> Optional[float]:
+    prev = _yoy_prev(quarters)
+    if prev is None:
+        return None
+    return (quarters[-1]["val"] - prev["val"]) / abs(prev["val"])
 
 
 _SPLITS_CACHE: dict[str, Any] = {}
@@ -270,6 +278,7 @@ def point_in_time_fundamentals(ticker: str, as_of: str,
             g = _yoy(qs)
             if g is not None:
                 out[f"{key}_yoy_q"] = round(g, 4)
+                out[f"{key}_prev_q"] = _yoy_prev(qs)["val"]
     stocks: dict[str, dict] = {}
     for key in STOCK_KEYS:
         rows = _facts_for(cf, key, asof)
@@ -290,6 +299,7 @@ def point_in_time_fundamentals(ticker: str, as_of: str,
     for k in ("revenue", "net_income", "eps_diluted"):
         if k not in latest_q:
             out.pop(f"{k}_yoy_q", None)
+            out.pop(f"{k}_prev_q", None)
 
     def v(d: dict, k: str) -> Optional[float]:
         r = d.get(k)
@@ -352,6 +362,33 @@ def _fmt_ratio(x: Optional[float]) -> str:
     return "n/a" if x is None else f"{x * 100:.1f}%"
 
 
+def _explicit_yoy() -> bool:
+    """FUND_YOY_EXPLICIT=1 (default off: legacy prompt byte-for-byte).
+    Found 2026-12-08: a signed % on a negative base ("Net income $-49.3M
+    YoY +25.8%", a loss that NARROWED) was read by the analyst as
+    "net income worsening". With the switch on, each YoY line names the
+    year-ago value and says in words which way it moved."""
+    import os
+    return os.environ.get("FUND_YOY_EXPLICIT", "0").strip().lower() in ("1", "true", "yes")
+
+
+def _fmt_yoy(f: dict, key: str, money: bool = True) -> str:
+    g, prev = f.get(f"{key}_yoy_q"), f.get(f"{key}_prev_q")
+    if not _explicit_yoy() or g is None or prev is None:
+        return _fmt_pct(g)
+    cur = f.get(f"{key}_q")
+    fmt = _fmt_money if money else (lambda x: f"{x:.2f}")
+    if cur is not None and (cur < 0 or prev < 0):
+        if cur < 0 and prev < 0:
+            word = "loss narrowed" if cur > prev else "loss widened"
+        elif cur < 0:
+            word = "swung from profit to loss"
+        else:
+            word = "swung from loss to profit"
+        return f"{word} vs {fmt(prev)} a year earlier ({_fmt_pct(g)} on |year-ago|)"
+    return f"{_fmt_pct(g)} vs {fmt(prev)} a year earlier"
+
+
 def format_block(f: dict) -> str:
     """Compact, citable text block for the Fundamentals prompt."""
     if not f.get("ok"):
@@ -361,10 +398,10 @@ def format_block(f: dict) -> str:
         f"Entity: {f.get('entity')}  (CIK {f.get('cik')})",
         f"Latest quarter: period end {f.get('latest_quarter_end')}, filed {f.get('latest_quarter_filed')}"
         + ("  (Q4 derived as FY − 9M)" if f.get("latest_quarter_derived") else ""),
-        f"[F1] Revenue (quarter): {_fmt_money(f.get('revenue_q'))}   YoY: {_fmt_pct(f.get('revenue_yoy_q'))}",
+        f"[F1] Revenue (quarter): {_fmt_money(f.get('revenue_q'))}   YoY: {_fmt_yoy(f, 'revenue')}",
         f"[F2] Revenue (TTM): {_fmt_money(f.get('revenue_ttm'))}",
-        f"[F3] Net income (quarter): {_fmt_money(f.get('net_income_q'))}   YoY: {_fmt_pct(f.get('net_income_yoy_q'))}",
-        f"[F4] Diluted EPS (quarter): {f.get('eps_diluted_q') if f.get('eps_diluted_q') is not None else 'n/a'}   TTM: {f.get('eps_diluted_ttm') if f.get('eps_diluted_ttm') is not None else 'n/a'}   YoY: {_fmt_pct(f.get('eps_diluted_yoy_q'))}",
+        f"[F3] Net income (quarter): {_fmt_money(f.get('net_income_q'))}   YoY: {_fmt_yoy(f, 'net_income')}",
+        f"[F4] Diluted EPS (quarter): {f.get('eps_diluted_q') if f.get('eps_diluted_q') is not None else 'n/a'}   TTM: {f.get('eps_diluted_ttm') if f.get('eps_diluted_ttm') is not None else 'n/a'}   YoY: {_fmt_yoy(f, 'eps_diluted', money=False)}",
         f"[F5] Gross margin (quarter): {_fmt_ratio(f.get('gross_margin_q'))}   Operating margin: {_fmt_ratio(f.get('operating_margin_q'))}",
         f"[F6] Free cash flow (TTM, OCF − capex): {_fmt_money(f.get('fcf_ttm'))}",
         f"[F7] Long-term debt: {_fmt_money(f.get('long_term_debt'))}   Equity: {_fmt_money(f.get('equity'))}   D/E: {f.get('debt_to_equity') if f.get('debt_to_equity') is not None else 'n/a'}   Cash: {_fmt_money(f.get('cash'))}",

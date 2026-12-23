@@ -102,7 +102,11 @@ def _run_config(final_state: dict) -> dict:
         "KRONOS_CONTEXT_BARS", "LLM_CACHE_ENABLED", "DAILY_TOKEN_BUDGET",
         "JUDGE_ENABLED", "DROP_ANALYST", "EXPERIMENT_PIN_MODELS",
         "DEBATE_FIRST_SPEAKER", "DEBATE_SHOW_OPPONENT_CONFIDENCE",
-        "DEBATE_PROMPT_SET", "ENTITY_MASK")}
+        "DEBATE_PROMPT_SET", "ENTITY_MASK", "PM_ACTIONS", "RISK_VETO_SCOPE", "RISK_HOLD",
+        "PM_BANDS", "PM_DECISION_RULE", "BRAIN_KRONOS", "BRAIN_FUND", "BRAIN_NEWS",
+        "COMMITTEE_GATE", "PM_ZONE_PRIOR", "FORECAST_BAND", "MOVE_SIZE_TABLE",
+        "DEBATE_EVIDENCE", "BASE_RATE_PANEL", "BASE_RATE_EVENTS", "CARD_LEAN",
+        "FUND_YOY_EXPLICIT", "KRONOS_REPLAY_ROOT")}
     return {
         "env": env,
         "max_debate_rounds": final_state.get("max_debate_rounds"),
@@ -125,6 +129,7 @@ def build_record(
     argos_version: str | None = None,
 ) -> dict:
     """Assemble one journal record from a completed graph run."""
+    from argos.learn.move_size import hold_kind
     technicals_signal = final_state.get("technicals_signal") or {}
     return {
         # ── Metadata ──
@@ -157,6 +162,13 @@ def build_record(
         # be absent and `final_decision.action == "hold"` with gate rationale.
         "gate_verdict": final_state.get("gate_verdict"),
         "pregate_verdict": final_state.get("pregate_verdict"),
+        # ── Move-size forecast (zero tokens) and the kind of abstention ──
+        # hold_kind: "calm" = no big move expected, "no_view" = a move is
+        # expected but the desk took no side; None for a trade or no forecast.
+        "move_size": final_state.get("move_size"),
+        "evidence_card": final_state.get("evidence_card"),
+        "hold_kind": hold_kind((final_state.get("final_decision") or {}).get("action"),
+                               final_state.get("move_size")),
         # ── Indicator trace: every fired signal + composite scores ──
         "indicator_composite": _indicator_composite(technicals_signal),
         "indicator_signals_fired": _flatten_indicator_signals(technicals_signal),

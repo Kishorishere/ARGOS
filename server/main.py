@@ -30,7 +30,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-load_dotenv(REPO_ROOT / ".env", override=True)
+import os  # noqa: E402
+load_dotenv(REPO_ROOT / ".env", override=os.environ.get("DOTENV_OVERRIDE", "1") != "0")  # DOTENV_OVERRIDE=0: shell wins
 
 from server.routers import (  # noqa: E402
     alerts,

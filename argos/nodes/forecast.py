@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import math
 
+from argos.desk_arms import brain_kronos, forecast_band_mult, kronos_logodds
 from argos.ensemble import combined_probability
 from argos.schemas import HorizonForecast, MultiHorizonForecast
 from argos.state import FuseState
@@ -66,11 +67,10 @@ def _forecast_1d(snap: dict, kronos: dict, atr_pct: float) -> HorizonForecast:
     log_odds = 0.0
     drivers: list[str] = []
     if kronos_short:
-        log_odds += 0.5 * kronos_short
         drivers.append(f"Kronos short {kronos_short:+.2f}%")
     if kronos_dir:
-        log_odds += 0.5 * kronos_dir
         drivers.append(f"Kronos dir {kronos_dir:+.2f}")
+    log_odds += kronos_logodds(0.5 * kronos_short + 0.5 * kronos_dir)
     log_odds += 0.15 * net_bias
     drivers.append(f"Composite bias {net_bias:+.2f}")
     # Trend alignment bonus (short-term momentum in trending regime)
@@ -94,8 +94,10 @@ def _forecast_1d(snap: dict, kronos: dict, atr_pct: float) -> HorizonForecast:
     p_up = _clamp(_logistic(log_odds), 0.05, 0.95)  # never claim certainty
     # Expected 1-day move: half of Kronos short OR 0.3×ATR% signed by bias
     expected = 0.5 * (kronos_short or (0.3 * atr_pct * (1 if net_bias > 0 else -1)))
-    # Bands: ±1.2 × ATR% at horizon=1 (roughly 1 std)
-    band = 1.2 * atr_pct
+    if kronos_short and brain_kronos() == "hint":
+        expected = 0.0      # Kronos does not set the band centre: no measured direction
+    # Bands: ±1.2 × ATR% at horizon=1 (0.9 under FORECAST_BAND=calibrated)
+    band = forecast_band_mult() * atr_pct
     p10 = expected - band
     p90 = expected + band
     # Confidence: honest cap at 0.85 — nothing at daily horizon should exceed that
@@ -163,9 +165,8 @@ def _forecast_1w(snap: dict, kronos: dict, atr_pct: float,
     log_odds = 0.0
     drivers: list[str] = []
     if kronos_swing:
-        log_odds += 0.6 * kronos_swing
         drivers.append(f"Kronos swing {kronos_swing:+.2f}%")
-    log_odds += 0.4 * kronos_dir
+    log_odds += kronos_logodds(0.6 * kronos_swing + 0.4 * kronos_dir)
     log_odds += 0.10 * net_bias
     # P3: weekly-frame bias is the strongest 1-week predictor
     if weekly_bias:
@@ -204,7 +205,9 @@ def _forecast_1w(snap: dict, kronos: dict, atr_pct: float,
 
     p_up = _clamp(_logistic(log_odds), 0.05, 0.95)
     expected = kronos_swing or (ema_slope * 0.15 + net_bias * 0.3)
-    band = 1.2 * atr_pct * math.sqrt(5)  # vol scales with sqrt(t)
+    if kronos_swing and brain_kronos() == "hint":
+        expected = 0.0      # Kronos does not set the band centre: no measured direction
+    band = forecast_band_mult() * atr_pct * math.sqrt(5)  # vol scales with sqrt(t)
     p10 = expected - band
     p90 = expected + band
     # 1w confidence can go higher (0.90 cap) — trends persist better than 1d moves
@@ -275,7 +278,7 @@ def _forecast_1m(snap: dict, kronos: dict, atr_pct: float,
         log_odds += 0.5
     elif confluence.get("aligned_bearish"):
         log_odds -= 0.5
-    log_odds += 0.3 * kronos_dir  # Kronos direction contributes but less at 1m
+    log_odds += kronos_logodds(0.3 * kronos_dir)  # Kronos direction contributes but less at 1m
     log_odds += 0.08 * net_bias
     if break_of_structure == "bullish":
         log_odds += 0.3
@@ -317,7 +320,7 @@ def _forecast_1m(snap: dict, kronos: dict, atr_pct: float,
     # Mild mean-reversion pull if massively overextended
     mean_rev = -0.25 * ema_200_gap if abs(ema_200_gap) > 10 else 0.0
     expected = drift + mean_rev
-    band = 1.2 * atr_pct * math.sqrt(21)
+    band = forecast_band_mult() * atr_pct * math.sqrt(21)
     p10 = expected - band
     p90 = expected + band
     # 1m confidence highest ceiling — long-term structure is more predictable

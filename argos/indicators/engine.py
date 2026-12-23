@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from argos.indicators import patterns
-from argos.indicators.freshness import apply_freshness
+from argos.indicators.freshness import MAX_AGE, apply_freshness, signal_key
 from argos.indicators.hurst import hurst_exponent, hurst_regime
 from argos.indicators.schemas import (
     Candles,
@@ -733,6 +733,21 @@ def _build_divergences(df: pd.DataFrame) -> Divergences:
 # ── Public entry point ──────────────────────────────────────────────────────
 
 
+def _groups(df: pd.DataFrame):
+    volatility = _build_volatility(df)
+    return (_build_momentum(df), _build_trend(df), volatility, _build_volume(df),
+            _build_structure(df, atr_14=volatility.atr_14), _build_candles(df), _build_divergences(df))
+
+
+def _earlier_keys(df: pd.DataFrame) -> list[set[str]]:
+    """Which signals fired on each of the previous MAX_AGE bars, most recent first.
+
+    Costs one rebuild of the indicator groups per bar looked back (about 0.3 s in all).
+    """
+    return [{signal_key(s) for g in _groups(df.iloc[:-k]) for s in g.signals}
+            for k in range(1, min(MAX_AGE, len(df) - 1) + 1)]
+
+
 def compute_snapshot(
     ohlcv_records: list[dict],
     ticker: str,
@@ -751,13 +766,7 @@ def compute_snapshot(
             last_close=0.0, last_volume=0.0, bars_used=0,
         )
 
-    momentum = _build_momentum(df)
-    trend = _build_trend(df)
-    volatility = _build_volatility(df)
-    volume = _build_volume(df)
-    structure = _build_structure(df, atr_14=volatility.atr_14)
-    candles = _build_candles(df)
-    divergences = _build_divergences(df)
+    momentum, trend, volatility, volume, structure, candles, divergences = _groups(df)
 
     raw_signals: list[ThresholdSignal] = (
         momentum.signals + trend.signals + volatility.signals
@@ -776,10 +785,10 @@ def compute_snapshot(
         for sig in all_signals
     ]
     # ── P14: apply freshness/age-decay multipliers ─────────────────────
-    # Signals firing TODAY get +20% weight; each bar of staleness decays
-    # exponentially (half-life ~5 bars). Stops us re-triggering on the
-    # same lingering condition day after day.
-    all_signals = apply_freshness(ticker, as_of_date, all_signals)
+    # Signals firing TODAY get +20% weight; each bar a signal has already
+    # been firing decays it. Stops us re-triggering on the same lingering
+    # condition day after day. The age comes from the bars, not from state.
+    all_signals = apply_freshness(all_signals, _earlier_keys(df))
     composite_bull = sum(sig.weight for sig in all_signals if sig.direction == "bullish")
     composite_bear = sum(sig.weight for sig in all_signals if sig.direction == "bearish")
 

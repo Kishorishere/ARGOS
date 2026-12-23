@@ -134,6 +134,7 @@ def test_initial_state_live_date_reads_portfolio(monkeypatch):
 # ── model pinning ───────────────────────────────────────────────────────────
 
 def test_pin_keeps_only_same_model_fallbacks(monkeypatch):
+    monkeypatch.setenv("LLM_ROUTE", "gemini")  # other tests load .env, which may pick another route
     from argos import model_router as mr
     monkeypatch.delenv("EXPERIMENT_PIN_MODELS", raising=False)
     unpinned = mr.get_model_config("judge")
@@ -148,6 +149,7 @@ def test_pin_keeps_only_same_model_fallbacks(monkeypatch):
 # ── cache key ───────────────────────────────────────────────────────────────
 
 def test_cache_key_changes_with_generation_settings(monkeypatch):
+    monkeypatch.setenv("LLM_ROUTE", "gemini")  # other tests load .env, which may pick another route
     from argos import llm_cache, model_router as mr
     msgs = [("system", "s"), ("user", "u")]
     monkeypatch.setenv("GEMINI_THINKING", "low")

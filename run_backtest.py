@@ -31,7 +31,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).parent / ".env", override=True)
+load_dotenv(Path(__file__).parent / ".env", override=os.environ.get("DOTENV_OVERRIDE", "1") != "0")  # DOTENV_OVERRIDE=0: shell arm wins
 
 from argos.data.kronos_client import check_health as kronos_health
 from argos.data.ohlcv_loader import load_ohlcv

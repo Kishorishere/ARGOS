@@ -15,12 +15,13 @@ from pathlib import Path
 from argos.fundamentals import hard_reject
 from argos.model_router import get_llm
 from argos.portfolio.sizing import SizingInputs, compute_size
-from argos.schemas import FinalDecision
+from argos.schemas import FinalDecision, FinalDecisionTrader, FinalDecisionZones
 from argos.state import FuseState
 
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "portfolio_manager.md"
+TRADER_PROMPT_PATH = Path(__file__).parents[2] / "prompts" / "portfolio_manager_trader.md"
 
 # Terminal defaults (`LONG_TERM_CONFIG` in nepse-quant-terminal). Applied
 # to every fresh BUY that the LLM doesn't override with a specific value.
@@ -54,7 +55,43 @@ def _round_trip_cost() -> float:
 
 
 def _load_prompt() -> str:
-    return PROMPT_PATH.read_text(encoding="utf-8")
+    from argos.desk_arms import desk_style
+    path = TRADER_PROMPT_PATH if desk_style() == "trader" else PROMPT_PATH
+    return path.read_text(encoding="utf-8")
+
+
+def _zone_means_for(state: FuseState, band: dict) -> dict:
+    """The stock's own average move in each zone, from ~3 years of closes up to the decision date."""
+    from argos.data.ohlcv_loader import load_ohlcv
+    from argos.desk_arms import zone_means
+    bars = load_ohlcv(state["ticker"], state["as_of_date"], lookback_days=1100)["ohlcv"]
+    return zone_means([b["close"] for b in bars], band["bars"], band["hold_band_pct"], band["critical_pct"])
+
+
+def _agent_numbers(state: FuseState) -> list[str]:
+    """One line per committee member, with its numbers, for the trader desk's rationale."""
+    out = []
+    for name in ("fundamentals", "sentiment", "technicals"):
+        sig = state.get(f"{name}_signal") or {}
+        if sig:
+            snap = sig.get("indicator_snapshot") or {}
+            extra = f", net bias {snap['net_bias_score']:+.2f}" if snap.get("net_bias_score") is not None else ""
+            out.append(f"{name.capitalize()}: {sig.get('signal', '?')} (conf {float(sig.get('confidence') or 0):.2f}{extra})")
+    k = state.get("kronos_forecast") or {}
+    if k.get("predicted_move_pct") is not None:
+        out.append(f"Kronos: forecast move {float(k['predicted_move_pct']):+.2f}%"
+                   + (f", 1-2 day {float(k['short_horizon_pct']):+.2f}%" if k.get("short_horizon_pct") is not None else ""))
+    for side in ("bull", "bear"):
+        a = state.get(f"{side}_argument") or {}
+        if a:
+            out.append(f"{side.capitalize()}: confidence {float(a.get('confidence') or 0):.2f}")
+    j = state.get("judge_verdict") or {}
+    if j:
+        out.append(f"Judge: {j.get('winner_side', '?')} (conf {float(j.get('confidence') or 0):.2f})")
+    rv = state.get("risk_verdict") or {}
+    if rv.get("risk_flags") is not None:
+        out.append(f"Risk: flags {', '.join(rv['risk_flags']) or 'none'} -> size {float(rv.get('max_position_size') or 0):.1%}")
+    return out
 
 
 def _format_prompt(state: FuseState) -> str:
@@ -194,8 +231,33 @@ def portfolio_manager_node(state: FuseState) -> dict:
         }
 
     try:
+        from argos import desk_arms
+        arm = desk_arms.arm_signature()
+        long_short = arm["pm_actions"] == "long_short"
+        bands_text, bands_meta, zone_prior = "", None, None
+        if arm["pm_bands"]:
+            ms = state.get("move_size") or {}
+            if (arm["pm_zone_prior"] == "move_size"
+                    and ms.get("horizon") == desk_arms.horizon_key(state.get("horizon_days"))):
+                zone_prior = ms.get("zone_prior")
+            bands_text, bands_meta = desk_arms.bands_block(
+                arm["pm_bands"], state.get("horizon_days"), long_short, prior=zone_prior)
+        schema = FinalDecisionZones if bands_meta else FinalDecision
+        trader = desk_arms.desk_style() == "trader"
+        if trader:
+            if zone_prior is None:  # outside the pregate's move-size gate the state has no forecast
+                from argos.learn import move_size
+                fc = move_size.forecast(ticker, state["as_of_date"], desk_arms.horizon_key(state.get("horizon_days")))
+                zone_prior = (fc or {}).get("zone_prior")
+            bands_text, bands_meta = desk_arms.bands_block(
+                arm["pm_bands"], state.get("horizon_days"), long_short, prior=zone_prior, prior_rule="evidence")
+            schema = FinalDecisionTrader
+            means = _zone_means_for(state, bands_meta)
+            if desk_arms.trader_pm() == "prior":
+                return {"final_decision": _trader_prior_decision(state, zone_prior, means, bands_meta, arm)}
+
         llm = get_llm(agent_name)
-        structured_llm = llm.with_structured_output(FinalDecision)
+        structured_llm = llm.with_structured_output(schema)
         system_prompt = _format_prompt(state)
 
         full_trail = _build_full_trail(state)
@@ -255,6 +317,10 @@ def portfolio_manager_node(state: FuseState) -> dict:
                 f"Prefer setups where 1d AND 1w agree in direction. If they disagree,\n"
                 f"trust 1w (more predictable) unless you can name a specific 1d catalyst.\n\n"
             )
+        _kt = (state.get("kronos_forecast") or {}).get("tier")
+        if _kt:  # BRAIN_KRONOS=tier|hint
+            from argos.desk_arms import kronos_text
+            mhf_block += kronos_text(state["kronos_forecast"], state["as_of_date"]) + "\n\n"
 
         # ── Trader-intent framing: entry vs manage mode ──────────────────
         # The caller tells us whether this is an entry decision (flat,
@@ -275,6 +341,25 @@ def portfolio_manager_node(state: FuseState) -> dict:
                 "risk/reward from here changed?\n"
                 "Since we are already in, horizon is not an input — the\n"
                 "original exit plan governs when we leave.\n"
+            )
+        elif long_short:  # "entry", F0: shorts allowed from flat
+            hz_phrase = (
+                f"We plan to hold for {horizon_days} trading day(s) if we enter."
+                if isinstance(horizon_days, int) and horizon_days > 0
+                else "Horizon unspecified — assume a 1-week (5 trading day) default."
+            )
+            intent_block = (
+                "## Trader intent — ENTRY DECISION (long or short)\n"
+                f"We are FLAT on {state['ticker']}. Today's question is:\n"
+                "  do we BUY (open a long), SELL (open a SHORT: we profit if the\n"
+                "  price falls), or HOLD (stand aside)?\n"
+                "Valid final actions: 'buy', 'sell' or 'hold'. A bearish case is\n"
+                "a reason to SELL short, not only a reason to stand aside.\n"
+                f"{hz_phrase}\n"
+                "Pick the horizon in the multi-horizon forecast that most\n"
+                "closely matches the intended hold and weight it heaviest.\n"
+                "For a SELL, the exit plan is mirrored: stop_loss_pct is how far\n"
+                "ABOVE entry we cover, take_profit_pct how far BELOW.\n"
             )
         else:  # "entry"
             hz_phrase = (
@@ -307,8 +392,13 @@ def portfolio_manager_node(state: FuseState) -> dict:
             f"## Risk Manager Constraint\n"
             f"Max position size: {risk_verdict.get('max_position_size', 0.0)}\n"
             f"Veto: {risk_verdict.get('veto', False)}\n"
-            f"Risk reasoning: {risk_verdict.get('reasoning', '')}\n\n"
-            f"Synthesize everything into your final decision INCLUDING the exit plan "
+            f"Risk reasoning: {risk_verdict.get('reasoning', '')}\n"
+            + (f"Advisory risk flags (not a veto — weigh them): "
+               f"{', '.join(risk_verdict['advisory_votes']) or 'none'}\n"
+               if risk_verdict.get("advisory_votes") is not None else "")
+            + "\n"
+            + (f"{bands_text}\n" if bands_text else "")
+            + f"Synthesize everything into your final decision INCLUDING the exit plan "
             f"(stop_loss_pct, take_profit_pct, trailing_stop_atr, time_stop_bars). "
             f"On HOLD, set all exit fields to null."
         )
@@ -319,6 +409,23 @@ def portfolio_manager_node(state: FuseState) -> dict:
         ])
 
         decision_dict = result.model_dump()
+        if bands_meta:
+            rule = arm["pm_decision_rule"]
+            trace = {"action_llm": decision_dict["action"], "rule": rule, "bands": bands_meta}
+            if zone_prior:
+                trace["zone_prior"] = zone_prior
+            if trader:
+                action_rule, detail = desk_arms.trader_action(decision_dict.get("zone_probs") or {}, means)
+                trace.update(detail, rule="trader_expected_return", action_rule=action_rule)
+                decision_dict["action"] = action_rule
+            elif rule == "zone_bayes":
+                action_rule, detail = desk_arms.zone_bayes(decision_dict.get("zone_probs") or {}, long_short)
+                trace.update(detail, action_rule=action_rule)
+                decision_dict["action"] = action_rule
+            else:
+                trace["probs_normalized"] = desk_arms.normalize(decision_dict.get("zone_probs") or {})
+            decision_dict["decision_trace"] = trace
+        decision_dict["arm"] = arm
 
         # ── U2: override the LLM's guess with Kelly-fractional sizing ──
         # The LLM is bad at translating "conviction" into a fraction of
@@ -345,13 +452,16 @@ def portfolio_manager_node(state: FuseState) -> dict:
         kelly_out = compute_size(sizing_inputs)
         llm_size = decision_dict["position_size"]
         decision_dict["position_size"] = kelly_out["size"]
+        if trader:  # risk already shrank the size per flag; never zero on a trade
+            decision_dict["position_size"] = (float(risk_verdict.get("max_position_size") or 0.0)
+                                              if decision_dict["action"] != "hold" else 0.0)
         decision_dict["sizing_trace"] = kelly_out
         decision_dict["sizing_llm_original"] = llm_size
 
         # ── Item 6: inject terminal-style hold/stop/trail defaults on BUY ──
         # Only fill fields the LLM left null. The LLM keeps authority to
         # override with a specific, reasoned value.
-        if decision_dict["action"] == "buy" and decision_dict["position_size"] > 0:
+        if decision_dict["action"] in ("buy", "sell") and decision_dict["position_size"] > 0:
             if decision_dict.get("stop_loss_pct") is None:
                 # Stop consistent with the sizing rule (2×ATR); flat 8% only
                 # if the sizer couldn't compute a distance.
@@ -403,6 +513,31 @@ def portfolio_manager_node(state: FuseState) -> dict:
             },
             "errors": [error_msg],
         }
+
+
+def _trader_prior_decision(state: FuseState, zone_prior, means: dict, bands_meta: dict, arm: dict) -> dict:
+    """TRADER_PM=prior: the move-size zone prior decides, no LLM (0 tokens)."""
+    from argos import desk_arms
+    agents = _agent_numbers(state)
+    if not zone_prior:
+        return {"action": "hold", "confidence": 0.0, "position_size": 0.0, "arm": arm,
+                "rationale": "No move-size forecast for this stock and date; nothing to price the trade with.",
+                "decision_trace": {"rule": "trader_expected_return", "reason": "no zone prior",
+                                   "agents": agents}}
+    action, detail = desk_arms.trader_action(zone_prior, means)
+    p_side = {"buy": detail["p_rise"], "sell": detail["p_fall"]}.get(action, 1 - detail["p_rise"] - detail["p_fall"])
+    rv = state.get("risk_verdict") or {}
+    size = float(rv.get("max_position_size") or 0.0) if action != "hold" else 0.0
+    hb = bands_meta["hold_band_pct"]
+    head = (f"{action.upper()}: {detail['p_rise']:.0%} chance of a rise of {hb}% or more, "
+            f"{detail['p_fall']:.0%} chance of a fall of {hb}% or more over {bands_meta['bars']} sessions; "
+            f"expected move {detail['expected_move_pct']:+.2f}% vs cost {detail['cost_pct']:.2f}%"
+            + (f"; size {size:.1%}." if action != "hold" else "; neither side is worth playing."))
+    return {"action": action, "confidence": round(p_side, 4), "position_size": round(size, 4), "arm": arm,
+            "rationale": head + "\n" + "\n".join(agents),
+            "zone_probs": detail["probs_normalized"],
+            "decision_trace": {**detail, "rule": "trader_expected_return", "action_rule": action,
+                               "source": "move_size_prior", "bands": bands_meta, "agents": agents}}
 
 
 def veto_short_circuit(state: FuseState) -> dict:

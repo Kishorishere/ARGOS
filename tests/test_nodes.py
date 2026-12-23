@@ -171,7 +171,8 @@ class TestModelRouter:
         # judge is the U1 blind-judge added after bull/bear
         expected_agents = {
             "fundamentals", "sentiment", "technicals", "edge_gate", "brief", "explain",
-            "bull", "bear", "judge", "exit_manager", "risk_manager", "portfolio_manager"
+            "bull", "bear", "judge", "exit_manager", "risk_manager", "portfolio_manager",
+            "event_reader",                       # Part N experiment (scripts/event_forecast.py)
         }
         assert set(AGENT_MODEL_MAP.keys()) == expected_agents
 

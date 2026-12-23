@@ -118,6 +118,32 @@ def fundamentals_node(state: FuseState) -> dict:
             "errors": [f"fundamentals: data unavailable: {reason}"],
         }
 
+    # BRAIN_FUND=horizon_gate: below 3 months, quarterly numbers only move the
+    # stock in the window after a filing (12% of 1w decisions had one, 2026-12-11).
+    from argos.desk_arms import brain_fund
+    horizon_days = int(state.get("horizon_days") or 5)
+    filed = data_meta.get("latest_quarter_filed")
+    if brain_fund() == "horizon_gate" and horizon_days < 63 and filed:
+        import math
+        from datetime import date
+        lookback = math.ceil(horizon_days * 7 / 5)  # trading days -> calendar days
+        age = (date.fromisoformat(str(as_of_date)[:10]) - date.fromisoformat(str(filed)[:10])).days
+        if age > lookback:
+            return {
+                "fundamentals_signal": {
+                    "signal": "neutral", "confidence": 0.0,
+                    "key_factors": ["not_applicable_at_horizon"],
+                    "reasoning": (f"NOT APPLICABLE at a {horizon_days}-day horizon: the latest "
+                                  f"10-Q/10-K was filed {age} days ago ({filed}), outside the "
+                                  f"{lookback}-day look-back. Quarterly numbers already in the price "
+                                  "are not a signal for this hold; this is not a neutral view."),
+                    "indicator_snapshot": None,
+                    "data": {**data_meta, "gate": {"age_days": age, "lookback_days": lookback}},
+                },
+                "analyst_prompts": {"fundamentals": {"system": "", "user": "",
+                                                     "skipped": "horizon_gate"}},
+            }
+
     # Live only: fundamentals change when a new 10-Q/10-K lands, not daily.
     # Reuse the verdict for the same filing unless price drifted > 10%
     # (the prompt's P/E would then differ materially).

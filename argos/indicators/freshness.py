@@ -1,137 +1,68 @@
 """Signal freshness / age-decay (P14).
 
-Every time an indicator SIGNAL fires (not just the raw value — the
-threshold-crossing event), we record the bar's date in a persistent
-JSON. On subsequent evaluations we compute `age_bars = today - last_fired`.
-Fresh signals (age 0-2 bars) get a small weight boost; stale signals
-(age > 8 bars) decay exponentially.
+A threshold signal that fires TODAY is a fresher setup than one that has
+been true for three weeks: "RSI crossed below 30 today" against "RSI has
+been under 30 since the 3rd". Fresh signals get a small boost, lingering
+ones decay: `mult = exp(-age / 5)`, floored at 0.15.
 
-Rationale:
-- An RSI crossed below 30 TODAY is a much fresher setup than one that
-  crossed 15 bars ago and is still hanging around. Traders act on
-  fresh triggers, not stale conditions.
-- Formula: `mult = exp(-age / 5)` — half-life ~3.5 bars, tail decays
-  to ~0.15 by bar 10.
+`age` is the number of consecutive bars, immediately before this one, on
+which the same signal already fired. It is read from the bars themselves
+(`engine._earlier_keys`), so a date gets the same weights in a backtest,
+in a live run, and whatever was run before it.
 
-Storage: `data/signal_freshness.json` with structure:
-    {
-      "NABIL": {"RSI(14) oversold": "2024-12-15", ...},
-      "ADBL": {...},
-      ...
-    }
-
-Called from `engine.compute_snapshot()` — right before the per-signal
-weights are summed into composite_bull / composite_bear.
+Until 2026-12-11 the age was "calendar days since this function last saw
+the signal", kept in data/signal_freshness.json. In a weekly backtest that
+was always 7 or 14 days, so every repeated signal was multiplied by 0.25
+or 0.15, and the result depended on the order of the runs. That file is
+no longer read or written.
 """
 
 from __future__ import annotations
 
-import json
-import logging
 import math
-import os
-from datetime import datetime
-from pathlib import Path
 
-logger = logging.getLogger(__name__)
-
-FRESHNESS_PATH = Path(os.environ.get("ARGOS_FRESHNESS_STATE",
-                                      str(Path(__file__).resolve().parents[2] / "data" / "signal_freshness.json")))
-
-HALF_LIFE_BARS = 5  # multiplier decays to 0.5 at 5 bars
+HALF_LIFE_BARS = 5
 MAX_BOOST = 1.20    # freshest signals boosted 20%
 MIN_MULT = 0.15     # stale signals never fully silenced
+# exp(-age / 5) reaches the floor here, so looking further back changes nothing
+MAX_AGE = math.ceil(-HALF_LIFE_BARS * math.log(MIN_MULT))
 
 
-_STATE: dict | None = None
-
-
-def _load_state() -> dict:
-    global _STATE
-    if _STATE is None:
-        if FRESHNESS_PATH.exists():
-            try:
-                _STATE = json.loads(FRESHNESS_PATH.read_text())
-            except Exception:
-                _STATE = {}
-        else:
-            _STATE = {}
-    return _STATE
-
-
-def _save_state() -> None:
-    if _STATE is None:
-        return
-    FRESHNESS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    FRESHNESS_PATH.write_text(json.dumps(_STATE, indent=2))
-
-
-def _signal_key(indicator: str, direction: str, threshold: str | None) -> str:
-    """Deduplicating key: an "RSI(14) bullish <30" firing is a
-    different event from "RSI(14) bearish >70".
-    """
-    return f"{indicator} {direction} {threshold or ''}"
-
-
-def age_bars(symbol: str, indicator: str, direction: str,
-             threshold: str | None, as_of_date: str) -> int | None:
-    """How many bars since this signal last fired for this symbol.
-    Returns None if never seen before.
-    """
-    state = _load_state()
-    key = _signal_key(indicator, direction, threshold)
-    last = (state.get(symbol.upper()) or {}).get(key)
-    if not last:
-        return None
-    try:
-        last_dt = datetime.strptime(last, "%Y-%m-%d")
-        cur_dt = datetime.strptime(as_of_date, "%Y-%m-%d")
-        return max(0, (cur_dt - last_dt).days)
-    except ValueError:
-        return None
-
-
-def record_firing(symbol: str, indicator: str, direction: str,
-                  threshold: str | None, as_of_date: str) -> None:
-    """Note that this signal fired on this bar."""
-    state = _load_state()
-    sym = symbol.upper()
-    state.setdefault(sym, {})[_signal_key(indicator, direction, threshold)] = as_of_date
+def signal_key(sig) -> str:
+    """An "RSI(14) bullish <30" firing is a different event from "RSI(14) bearish >70"."""
+    return f"{sig.indicator} {sig.direction} {sig.threshold or ''}"
 
 
 def freshness_multiplier(age: int | None) -> float:
     """Boost fresh (age 0-1), decay stale (age > 3).
 
-    age None  → 1.20  (never seen before = maximally fresh)
     age 0     → 1.20  (fired today = boost)
     age 1     → 1.10
-    age 3     → 0.75
-    age 5     → 0.50  (half-life)
-    age 8     → 0.30
-    age >=15  → floor
+    age 3     → 0.55
+    age 5     → 0.37
+    age 8     → 0.20
+    age >=10  → floor
     """
-    if age is None or age < 0 or age == 0:
+    if age is None or age <= 0:
         return MAX_BOOST
     if age <= 1:
         return 1.10
     return max(MIN_MULT, math.exp(-age / HALF_LIFE_BARS))
 
 
-def apply_freshness(symbol: str, as_of_date: str, fired_signals: list) -> list:
-    """For each fired signal: (a) record its firing, (b) look up prior
-    firing to compute age, (c) apply multiplier to weight. Returns a
-    NEW list of ThresholdSignal copies with adjusted weights.
+def apply_freshness(fired_signals: list, earlier: list[set[str]]) -> list:
+    """Scale each fired signal's weight by how long it has already been firing.
+
+    `earlier[k]` holds the keys of the signals that fired k+1 bars ago (most
+    recent bar first). Returns NEW ThresholdSignal copies.
     """
     out = []
     for sig in fired_signals:
-        age = age_bars(symbol, sig.indicator, sig.direction, sig.threshold, as_of_date)
+        key = signal_key(sig)
+        age = next((k for k, keys in enumerate(earlier) if key not in keys), len(earlier))
         mult = freshness_multiplier(age)
-        # Record the firing regardless — even a stale re-fire refreshes state
-        record_firing(symbol, sig.indicator, sig.direction, sig.threshold, as_of_date)
-        adjusted = sig.model_copy(update={
+        out.append(sig.model_copy(update={
             "weight": sig.weight * mult,
             "note": f"{sig.note} [fresh×{mult:.2f}, age={age}]" if age else sig.note,
-        })
-        out.append(adjusted)
-    _save_state()
+        }))
     return out

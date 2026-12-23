@@ -41,7 +41,18 @@ def _relevant_only() -> bool:
     return os.environ.get("SENTIMENT_RELEVANT_ONLY", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
-def _headline_block(items: list[dict]) -> str:
+def _move_since(it: dict, closes: list[tuple[str, float]]) -> float | None:
+    """% move from the last close before the headline to the as-of close."""
+    ts = it.get("datetime") or ""
+    if not ts or not closes:
+        return None
+    day = ts[:10]
+    # Stamped after ~20:00 UTC (US close): the reaction starts the next session.
+    prior = [c for d, c in closes if (d <= day if ts[11:13] >= "20" else d < day)]
+    return (closes[-1][1] / prior[-1] - 1) * 100 if prior else None
+
+
+def _headline_block(items: list[dict], closes: list[tuple[str, float]] | None = None) -> str:
     lines = []
     for i, it in enumerate(items, 1):
         ts = (it.get("datetime") or "")[:16].replace("T", " ")
@@ -50,7 +61,9 @@ def _headline_block(items: list[dict]) -> str:
         summ = (it.get("summary") or "").strip().replace("\n", " ")
         if len(summ) > 220:
             summ = summ[:217] + "..."
-        lines.append(f"[N{i}] {ts}Z | {src} | {head}" + (f" — {summ}" if summ else ""))
+        mv = _move_since(it, closes) if closes is not None else None
+        since = f" | stock since: {mv:+.1f}%" if mv is not None else ""
+        lines.append(f"[N{i}] {ts}Z | {src}{since} | {head}" + (f" — {summ}" if summ else ""))
     return "\n".join(lines)
 
 
@@ -133,10 +146,33 @@ def sentiment_node(state: FuseState) -> dict:
         llm = get_llm(agent_name)
         structured_llm = llm.with_structured_output(AnalystSignal)
         system_prompt = _format_prompt(state)
+        from argos.desk_arms import brain_news
+        closes = None
+        priced_in = ""
+        if brain_news() == "priced_in":
+            closes = [(str(r["date"])[:10], float(r["close"]))
+                      for r in (state.get("ohlcv_window") or {}).get("ohlcv", [])
+                      if str(r["date"])[:10] <= str(as_of_date)[:10]]
+            wk = (closes[-1][1] / closes[-6][1] - 1) * 100 if len(closes) > 5 else None
+            priced_in = (
+                (f"The stock moved {wk:+.1f}% over the last 5 sessions.\n" if wk is not None else "")
+                + "PRICED-IN CHECK (the desk trades the NEXT move, not the last one):\n"
+                "- Each headline shows how far the stock has moved since it was published.\n"
+                "- News the price has already reacted to in its own direction is priced in: "
+                "it is NOT a forward signal.\n"
+                "- Headlines that describe a price move (\"shares jump\", \"why X stock is down\") "
+                "report the past and are never forward evidence.\n"
+                "- Call a direction only for news whose implications clearly exceed the reaction so "
+                "far (a material beat, guidance change, contract or rating change with a muted or "
+                "opposite move), or a material item from the as-of day not yet traded.\n"
+                "- Otherwise return neutral. In your reasoning, say for each cited item whether "
+                "it is priced in.\n\n"
+            )
         user_message = (
             f"Headlines for {ticker} published {news.get('from')} → {news.get('to')} "
             f"(newest first, {len(items)} items):\n\n"
-            f"{_headline_block(items)}\n\n"
+            f"{_headline_block(items, closes)}\n\n"
+            f"{priced_in}"
             f"Evaluate news-flow sentiment as of {as_of_date} using ONLY these "
             f"headlines and produce a bullish/bearish/neutral signal with confidence."
         )

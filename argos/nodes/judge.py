@@ -41,10 +41,35 @@ def _load_prompt() -> str:
     )
 
 
+OVERRIDE_NOTE = (
+    "\n\nOn this desk the debaters were asked whether there is a cited reason to move the measured "
+    "probabilities, not which way the stock will go. Under each argument you are shown how far each "
+    "cited line leans toward that argument's position against the base rate of the same place. A line "
+    "within a few points of its base rate is not evidence. Prefer the argument whose cited lines "
+    "actually lean; if neither has such lines, answer 'tie'."
+)
+
+
+def _override_note_band() -> str:
+    from argos.learn.base_rates import MIN_LEAN_PTS
+    return ("\n\nOn this desk the debaters were asked whether there is a cited reason to move the measured "
+            "probabilities, not which way the stock will go. Under each argument you are shown, for each cited line, "
+            "how far it leans toward that argument's position (the share of weeks that ended past the band in that "
+            "direction minus the other, against the base rate of the same place) with a 95% margin. A line counts only "
+            f"if its lean is larger than its margin and at least {MIN_LEAN_PTS:g} points. Rule only on lines that count: "
+            "if neither argument has a line that counts for its position, answer 'tie'; if both do, prefer the one "
+            "whose counting lines lean further.")
+
+
+def _override() -> bool:
+    from argos.nodes.debate import protocol
+    return protocol()["prompt_set"] == "override"
+
+
 def _format_prompt(state: FuseState) -> str:
     return _load_prompt().format(
         ticker=state["ticker"], as_of_date=state["as_of_date"],
-    )
+    ) + (_note() if _override() else "")
 
 
 def _anonymized_pair(bull: dict, bear: dict, seed_key: str = "") -> tuple[dict, dict, str]:
@@ -63,6 +88,44 @@ def _anonymized_pair(bull: dict, bear: dict, seed_key: str = "") -> tuple[dict, 
     return bear, bull, "A=bear,B=bull"
 
 
+def _note() -> str:
+    from argos.desk_arms import card_lean
+    return _override_note_band() if card_lean() == "band" else OVERRIDE_NOTE
+
+
+def _support_text(s: dict) -> str:
+    """How far an argument's cited lines lean (override prompt set), relative to its own position."""
+    if s.get("unsupported"):
+        return "No valid cited line: every claim in this argument is unsupported."
+    if s.get("lean") == "band":
+        return _support_text_band(s)
+    lines = ["Cited lines and how far each leans (share of weeks that rose, against the base rate of the same place):"]
+    lines += [f"- {x['id']}: {x['lean_pts']:+.1f} points toward this argument's position"
+              + (f" (n = {x['n']:,})" if x.get("n") else "") for x in s.get("scored", [])]
+    other = [i for i in s.get("valid", []) if i not in {x["id"] for x in s.get("scored", [])}]
+    if other:
+        lines.append(f"- without a measured lean: {', '.join(other)}")
+    if s.get("unknown"):
+        lines.append(f"- cited ids not found in the evidence: {', '.join(s['unknown'])}")
+    return "\n".join(lines)
+
+
+def _support_text_band(s: dict) -> str:
+    lines = ["Cited lines and how far each leans toward this argument's position (share of weeks past the band in its "
+             "direction minus the other, against the base rate of the same place, with a 95% margin):"]
+    for x in s.get("scored", []):
+        word = (x["verdict"] if x["verdict"] != "counts" else
+                "counts for this argument's position" if x["lean_pts"] > 0 else "counts against this argument's position")
+        lines.append(f"- {x['id']}: {x['lean_pts']:+.1f} points (margin ±{x['margin_pts']:.1f}, {x['n']:,} cases): {word}")
+    other = [i for i in s.get("valid", []) if i not in {x["id"] for x in s.get("scored", [])}]
+    if other:
+        lines.append(f"- without a measured lean: {', '.join(other)}")
+    if s.get("unknown"):
+        lines.append(f"- cited ids not found in the evidence: {', '.join(s['unknown'])}")
+    lines.append("Lines that count for this argument's position: " + (", ".join(s.get("counting") or []) or "none"))
+    return "\n".join(lines)
+
+
 def _fmt_arg(arg: dict) -> str:
     if not arg:
         return "(missing)"
@@ -70,7 +133,7 @@ def _fmt_arg(arg: dict) -> str:
         f"Strongest evidence: {arg.get('strongest_evidence','')}\n"
         f"Reasoning: {arg.get('reasoning','')}\n"
         f"Evidence summary: {arg.get('evidence_summary','')}"
-    )
+    ) + (f"\n{_support_text(arg['support'])}" if arg.get("support") and _override() else "")
 
 
 def judge_node(state: FuseState) -> dict:
