@@ -1,0 +1,164 @@
+{
+  "n": 39,
+  "all": {
+    "scores": {
+      "L (legacy)": {
+        "accuracy": 0.5897435897435898,
+        "up_capture": 0.0,
+        "down_capture": 0.0,
+        "wrong_way": 0,
+        "mix": {
+          "buy": 1,
+          "hold": 38,
+          "sell": 0
+        }
+      },
+      "F3h (decision layer only)": {
+        "accuracy": 0.5128205128205128,
+        "up_capture": 0.0,
+        "down_capture": 0.1111111111111111,
+        "wrong_way": 5,
+        "mix": {
+          "buy": 2,
+          "hold": 29,
+          "sell": 8
+        }
+      },
+      "B2 (brain v2 + F3h)": {
+        "accuracy": 0.48717948717948717,
+        "up_capture": 0.14285714285714285,
+        "down_capture": 0.3333333333333333,
+        "wrong_way": 5,
+        "mix": {
+          "buy": 4,
+          "hold": 20,
+          "sell": 15
+        }
+      }
+    },
+    "baselines": {
+      "always_buy": 0.3333333333333333,
+      "always_sell": 0.38461538461538464,
+      "always_hold": 0.5897435897435898
+    },
+    "b2_vs_f3h": {
+      "b_better": 4,
+      "a_better": 5,
+      "p_exact": 1.0
+    },
+    "b2_vs_l": {
+      "b_better": 4,
+      "a_better": 8,
+      "p_exact": 0.3877
+    },
+    "best_baseline": 0.5897435897435898
+  },
+  "success": false,
+  "CRWD": {
+    "scores": {
+      "L (legacy)": {
+        "accuracy": 0.23076923076923078,
+        "up_capture": 0.0,
+        "down_capture": 0.0,
+        "wrong_way": 0,
+        "mix": {
+          "buy": 0,
+          "hold": 13,
+          "sell": 0
+        }
+      },
+      "F3h (decision layer only)": {
+        "accuracy": 0.3076923076923077,
+        "up_capture": 0.0,
+        "down_capture": 0.2,
+        "wrong_way": 2,
+        "mix": {
+          "buy": 0,
+          "hold": 9,
+          "sell": 4
+        }
+      },
+      "B2 (brain v2 + F3h)": {
+        "accuracy": 0.38461538461538464,
+        "up_capture": 0.0,
+        "down_capture": 0.6,
+        "wrong_way": 2,
+        "mix": {
+          "buy": 0,
+          "hold": 6,
+          "sell": 7
+        }
+      }
+    },
+    "baselines": {
+      "always_buy": 0.46153846153846156,
+      "always_sell": 0.5384615384615384,
+      "always_hold": 0.23076923076923078
+    },
+    "b2_vs_f3h": {
+      "b_better": 2,
+      "a_better": 1,
+      "p_exact": 1.0
+    },
+    "b2_vs_l": {
+      "b_better": 3,
+      "a_better": 1,
+      "p_exact": 0.625
+    },
+    "best_baseline": 0.5384615384615384
+  },
+  "AMZN": {
+    "scores": {
+      "L (legacy)": {
+        "accuracy": 0.7692307692307693,
+        "up_capture": 0.0,
+        "down_capture": 0.0,
+        "wrong_way": 0,
+        "mix": {
+          "buy": 1,
+          "hold": 25,
+          "sell": 0
+        }
+      },
+      "F3h (decision layer only)": {
+        "accuracy": 0.6153846153846154,
+        "up_capture": 0.0,
+        "down_capture": 0.0,
+        "wrong_way": 3,
+        "mix": {
+          "buy": 2,
+          "hold": 20,
+          "sell": 4
+        }
+      },
+      "B2 (brain v2 + F3h)": {
+        "accuracy": 0.5384615384615384,
+        "up_capture": 0.5,
+        "down_capture": 0.0,
+        "wrong_way": 3,
+        "mix": {
+          "buy": 4,
+          "hold": 14,
+          "sell": 8
+        }
+      }
+    },
+    "baselines": {
+      "always_buy": 0.2692307692307692,
+      "always_sell": 0.3076923076923077,
+      "always_hold": 0.7692307692307693
+    },
+    "b2_vs_f3h": {
+      "b_better": 2,
+      "a_better": 4,
+      "p_exact": 0.6875
+    },
+    "b2_vs_l": {
+      "b_better": 1,
+      "a_better": 7,
+      "p_exact": 0.0703
+    },
+    "best_baseline": 0.7692307692307693
+  },
+  "kronos_identical": 1.0
+}

@@ -1,0 +1,684 @@
+{
+ "name": "rklb_kbase_c1",
+ "n": 13,
+ "horizons": {
+  "1d": {
+   "argos": {
+    "n": 13,
+    "n_scored": 13,
+    "accuracy": 0.15384615384615385,
+    "accuracy_path": 0.15384615384615385,
+    "accuracy_ci95": [
+     0.0,
+     0.38461538461538464
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     },
+     "hold": {
+      "UP": 4,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 7
+     },
+     "sell": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     }
+    },
+    "zone_counts": {
+     "UP": 4,
+     "GRAY+": 0,
+     "FLAT": 2,
+     "GRAY-": 0,
+     "DOWN": 7
+    },
+    "up_capture": 0.0,
+    "down_capture": 0.0,
+    "flat_respect": 1.0,
+    "macro_f1": 0.0888888888888889,
+    "wrong_way": 0,
+    "missed_big_moves": 11,
+    "coverage": 0.0,
+    "mix": {
+     "buy": 0,
+     "hold": 13,
+     "sell": 0
+    }
+   },
+   "baselines": {
+    "always_hold": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.15384615384615385,
+     "confusion": {
+      "buy": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "hold": {
+       "UP": 4,
+       "GRAY+": 0,
+       "FLAT": 2,
+       "GRAY-": 0,
+       "DOWN": 7
+      },
+      "sell": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      }
+     },
+     "zone_counts": {
+      "UP": 4,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 7
+     },
+     "up_capture": 0.0,
+     "down_capture": 0.0,
+     "flat_respect": 1.0,
+     "macro_f1": 0.0888888888888889,
+     "wrong_way": 0,
+     "missed_big_moves": 11,
+     "coverage": 0.0,
+     "mix": {
+      "buy": 0,
+      "hold": 13,
+      "sell": 0
+     }
+    },
+    "always_buy": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.3076923076923077,
+     "confusion": {
+      "buy": {
+       "UP": 4,
+       "GRAY+": 0,
+       "FLAT": 2,
+       "GRAY-": 0,
+       "DOWN": 7
+      },
+      "hold": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "sell": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      }
+     },
+     "zone_counts": {
+      "UP": 4,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 7
+     },
+     "up_capture": 1.0,
+     "down_capture": 0.0,
+     "flat_respect": 0.0,
+     "macro_f1": 0.1568627450980392,
+     "wrong_way": 7,
+     "missed_big_moves": 0,
+     "coverage": 1.0,
+     "mix": {
+      "buy": 13,
+      "hold": 0,
+      "sell": 0
+     }
+    },
+    "always_sell": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.5384615384615384,
+     "confusion": {
+      "buy": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "hold": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "sell": {
+       "UP": 4,
+       "GRAY+": 0,
+       "FLAT": 2,
+       "GRAY-": 0,
+       "DOWN": 7
+      }
+     },
+     "zone_counts": {
+      "UP": 4,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 7
+     },
+     "up_capture": 0.0,
+     "down_capture": 1.0,
+     "flat_respect": 0.0,
+     "macro_f1": 0.23333333333333336,
+     "wrong_way": 4,
+     "missed_big_moves": 0,
+     "coverage": 1.0,
+     "mix": {
+      "buy": 0,
+      "hold": 0,
+      "sell": 13
+     }
+    },
+    "random_same_mix": {
+     "accuracy": 0.1538461538461538,
+     "accuracy_ci95": [
+      0.15384615384615385,
+      0.15384615384615385
+     ],
+     "macro_f1": 0.08888888888888892
+    }
+   }
+  },
+  "1w": {
+   "argos": {
+    "n": 13,
+    "n_scored": 13,
+    "accuracy": 0.3076923076923077,
+    "accuracy_path": 0.3076923076923077,
+    "accuracy_ci95": [
+     0.07692307692307693,
+     0.5384615384615384
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     },
+     "hold": {
+      "UP": 2,
+      "GRAY+": 1,
+      "FLAT": 1,
+      "GRAY-": 2,
+      "DOWN": 7
+     },
+     "sell": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     }
+    },
+    "zone_counts": {
+     "UP": 2,
+     "GRAY+": 1,
+     "FLAT": 1,
+     "GRAY-": 2,
+     "DOWN": 7
+    },
+    "up_capture": 0.0,
+    "down_capture": 0.0,
+    "flat_respect": 1.0,
+    "macro_f1": 0.06060606060606061,
+    "wrong_way": 0,
+    "missed_big_moves": 9,
+    "coverage": 0.0,
+    "mix": {
+     "buy": 0,
+     "hold": 13,
+     "sell": 0
+    }
+   },
+   "baselines": {
+    "always_hold": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.3076923076923077,
+     "confusion": {
+      "buy": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "hold": {
+       "UP": 2,
+       "GRAY+": 1,
+       "FLAT": 1,
+       "GRAY-": 2,
+       "DOWN": 7
+      },
+      "sell": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      }
+     },
+     "zone_counts": {
+      "UP": 2,
+      "GRAY+": 1,
+      "FLAT": 1,
+      "GRAY-": 2,
+      "DOWN": 7
+     },
+     "up_capture": 0.0,
+     "down_capture": 0.0,
+     "flat_respect": 1.0,
+     "macro_f1": 0.06060606060606061,
+     "wrong_way": 0,
+     "missed_big_moves": 9,
+     "coverage": 0.0,
+     "mix": {
+      "buy": 0,
+      "hold": 13,
+      "sell": 0
+     }
+    },
+    "always_buy": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.23076923076923078,
+     "confusion": {
+      "buy": {
+       "UP": 2,
+       "GRAY+": 1,
+       "FLAT": 1,
+       "GRAY-": 2,
+       "DOWN": 7
+      },
+      "hold": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "sell": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      }
+     },
+     "zone_counts": {
+      "UP": 2,
+      "GRAY+": 1,
+      "FLAT": 1,
+      "GRAY-": 2,
+      "DOWN": 7
+     },
+     "up_capture": 1.0,
+     "down_capture": 0.0,
+     "flat_respect": 0.0,
+     "macro_f1": 0.11111111111111112,
+     "wrong_way": 9,
+     "missed_big_moves": 0,
+     "coverage": 1.0,
+     "mix": {
+      "buy": 13,
+      "hold": 0,
+      "sell": 0
+     }
+    },
+    "always_sell": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.6923076923076923,
+     "confusion": {
+      "buy": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "hold": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "sell": {
+       "UP": 2,
+       "GRAY+": 1,
+       "FLAT": 1,
+       "GRAY-": 2,
+       "DOWN": 7
+      }
+     },
+     "zone_counts": {
+      "UP": 2,
+      "GRAY+": 1,
+      "FLAT": 1,
+      "GRAY-": 2,
+      "DOWN": 7
+     },
+     "up_capture": 0.0,
+     "down_capture": 1.0,
+     "flat_respect": 0.0,
+     "macro_f1": 0.2745098039215686,
+     "wrong_way": 3,
+     "missed_big_moves": 0,
+     "coverage": 1.0,
+     "mix": {
+      "buy": 0,
+      "hold": 0,
+      "sell": 13
+     }
+    },
+    "random_same_mix": {
+     "accuracy": 0.3076923076923076,
+     "accuracy_ci95": [
+      0.3076923076923077,
+      0.3076923076923077
+     ],
+     "macro_f1": 0.06060606060606059
+    }
+   }
+  },
+  "1m": {
+   "argos": {
+    "n": 13,
+    "n_scored": 13,
+    "accuracy": 0.23076923076923078,
+    "accuracy_path": 0.23076923076923078,
+    "accuracy_ci95": [
+     0.0,
+     0.46153846153846156
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     },
+     "hold": {
+      "UP": 1,
+      "GRAY+": 1,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 9
+     },
+     "sell": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     }
+    },
+    "zone_counts": {
+     "UP": 1,
+     "GRAY+": 1,
+     "FLAT": 2,
+     "GRAY-": 0,
+     "DOWN": 9
+    },
+    "up_capture": 0.0,
+    "down_capture": 0.0,
+    "flat_respect": 1.0,
+    "macro_f1": 0.09523809523809523,
+    "wrong_way": 0,
+    "missed_big_moves": 10,
+    "coverage": 0.0,
+    "mix": {
+     "buy": 0,
+     "hold": 13,
+     "sell": 0
+    }
+   },
+   "baselines": {
+    "always_hold": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.23076923076923078,
+     "confusion": {
+      "buy": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "hold": {
+       "UP": 1,
+       "GRAY+": 1,
+       "FLAT": 2,
+       "GRAY-": 0,
+       "DOWN": 9
+      },
+      "sell": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      }
+     },
+     "zone_counts": {
+      "UP": 1,
+      "GRAY+": 1,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 9
+     },
+     "up_capture": 0.0,
+     "down_capture": 0.0,
+     "flat_respect": 1.0,
+     "macro_f1": 0.09523809523809523,
+     "wrong_way": 0,
+     "missed_big_moves": 10,
+     "coverage": 0.0,
+     "mix": {
+      "buy": 0,
+      "hold": 13,
+      "sell": 0
+     }
+    },
+    "always_buy": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.15384615384615385,
+     "confusion": {
+      "buy": {
+       "UP": 1,
+       "GRAY+": 1,
+       "FLAT": 2,
+       "GRAY-": 0,
+       "DOWN": 9
+      },
+      "hold": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "sell": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      }
+     },
+     "zone_counts": {
+      "UP": 1,
+      "GRAY+": 1,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 9
+     },
+     "up_capture": 1.0,
+     "down_capture": 0.0,
+     "flat_respect": 0.0,
+     "macro_f1": 0.05128205128205129,
+     "wrong_way": 9,
+     "missed_big_moves": 0,
+     "coverage": 1.0,
+     "mix": {
+      "buy": 13,
+      "hold": 0,
+      "sell": 0
+     }
+    },
+    "always_sell": {
+     "n": 13,
+     "n_scored": 13,
+     "accuracy": 0.6923076923076923,
+     "confusion": {
+      "buy": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "hold": {
+       "UP": 0,
+       "GRAY+": 0,
+       "FLAT": 0,
+       "GRAY-": 0,
+       "DOWN": 0
+      },
+      "sell": {
+       "UP": 1,
+       "GRAY+": 1,
+       "FLAT": 2,
+       "GRAY-": 0,
+       "DOWN": 9
+      }
+     },
+     "zone_counts": {
+      "UP": 1,
+      "GRAY+": 1,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 9
+     },
+     "up_capture": 0.0,
+     "down_capture": 1.0,
+     "flat_respect": 0.0,
+     "macro_f1": 0.2857142857142857,
+     "wrong_way": 2,
+     "missed_big_moves": 0,
+     "coverage": 1.0,
+     "mix": {
+      "buy": 0,
+      "hold": 0,
+      "sell": 13
+     }
+    },
+    "random_same_mix": {
+     "accuracy": 0.2307692307692308,
+     "accuracy_ci95": [
+      0.23076923076923078,
+      0.23076923076923078
+     ],
+     "macro_f1": 0.09523809523809525
+    }
+   }
+  }
+ },
+ "blocking_stage_1w": {
+  "pm_hold": 5,
+  "risk_veto": 3,
+  "risk_zero_size": 1
+ },
+ "stage_contribution_1w": {
+  "fundamentals": {
+   "coverage": 0.0,
+   "hit": null,
+   "big_hit": null,
+   "bull_share": 0.0,
+   "n": 13
+  },
+  "sentiment": {
+   "coverage": 0.46153846153846156,
+   "hit": 0.2,
+   "big_hit": 0.2,
+   "bull_share": 0.8333333333333334,
+   "n": 13
+  },
+  "technicals": {
+   "coverage": 0.6153846153846154,
+   "hit": 0.75,
+   "big_hit": 0.6666666666666666,
+   "bull_share": 0.25,
+   "n": 13
+  },
+  "kronos_sign": {
+   "coverage": 1.0,
+   "hit": 0.6666666666666666,
+   "big_hit": 0.6666666666666666,
+   "bull_share": 0.3076923076923077,
+   "n": 13
+  },
+  "ensemble_1w": {
+   "coverage": 1.0,
+   "hit": 0.6666666666666666,
+   "big_hit": 0.6666666666666666,
+   "bull_share": 0.3076923076923077,
+   "n": 13
+  },
+  "debate_gap": {
+   "coverage": 0.6923076923076923,
+   "hit": 0.75,
+   "big_hit": 0.8333333333333334,
+   "bull_share": 0.1111111111111111,
+   "n": 13
+  },
+  "judge": {
+   "coverage": 0.7692307692307693,
+   "hit": 0.8888888888888888,
+   "big_hit": 0.875,
+   "bull_share": 0.0,
+   "n": 13
+  },
+  "final_decision": {
+   "coverage": 0.0,
+   "hit": null,
+   "big_hit": null,
+   "bull_share": 0.0,
+   "n": 13
+  }
+ }
+}

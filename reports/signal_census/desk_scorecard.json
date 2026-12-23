@@ -1,0 +1,836 @@
+{
+ "Legacy desk (SMCI, RKLB, CRWD, AMZN)": {
+  "n": 104,
+  "mix": {
+   "buy": 2,
+   "hold": 102,
+   "sell": 0
+  },
+  "soft": 0.41346153846153844,
+  "hold": 0.41346153846153844,
+  "buy": 0.36538461538461536,
+  "sell": 0.46153846153846156,
+  "dir_right": [
+   1,
+   2
+  ],
+  "dir_ci": [
+   0.09452865480086614,
+   0.9054713451991339
+  ],
+  "band_right": 1,
+  "mean_signed": -3.5635343316321455,
+  "big": 61,
+  "caught": 0,
+  "missed": 60,
+  "wrong_way": 1,
+  "macro_f1": 0.125,
+  "hold_macro_f1": 0.12371134020618557,
+  "scorecard": {
+   "n": 104,
+   "mix": {
+    "buy": 2,
+    "hold": 102,
+    "sell": 0
+   },
+   "coverage": 0.019230769230769232,
+   "accuracy": 0.41346153846153844,
+   "accuracy_ci95": [
+    0.33653846153846156,
+    0.5
+   ],
+   "baselines": {
+    "always_hold": 0.41346153846153844,
+    "always_buy": 0.36538461538461536,
+    "always_sell": 0.46153846153846156,
+    "perfect_sign": 0.8269230769230769
+   },
+   "vs_always_hold": {
+    "diff_pts": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "trades": {
+    "n": 2,
+    "direction_right": 1,
+    "direction_right_ci95": [
+     0.09452865480086614,
+     0.9054713451991339
+    ],
+    "reached_band": 1,
+    "reached_band_ci95": [
+     0.09452865480086614,
+     0.9054713451991339
+    ],
+    "mean_signed_return_pct": -3.5635343316321455,
+    "mean_signed_return_ci95": [
+     -9.259914541866188,
+     2.1328458786018967
+    ]
+   },
+   "holds": {
+    "n": 102,
+    "inside_critical": 42,
+    "inside_critical_ci95": [
+     0.3211503544990474,
+     0.5087841891964372
+    ],
+    "all_weeks_inside_critical_share": 0.41346153846153844
+   },
+   "big_moves": {
+    "n": 61,
+    "caught": 0,
+    "missed_while_holding": 60,
+    "wrong_way": 1
+   },
+   "macro_f1": 0.125,
+   "shuffled": {
+    "n_shuffle": 5000,
+    "accuracy": 0.4123788461538461,
+    "p_accuracy": 0.636872625474905,
+    "caught_expected": 0.4706,
+    "p_caught": 1.0
+   }
+  },
+  "gate_open": 0.5288461538461539,
+  "trades_in_gate_only": 0.41346153846153844,
+  "trades_left": 0,
+  "p_big_auc": 0.659550133434998,
+  "fisher_p": null,
+  "rule": {
+   "mix": [
+    23,
+    32,
+    49
+   ],
+   "soft": 0.49038461538461536,
+   "minus_arm": 0.07692307692307693,
+   "ci": [
+    -0.04807692307692307,
+    0.20192307692307693
+   ],
+   "mcnemar": [
+    20,
+    12,
+    0.21532714972272515
+   ],
+   "dir_right": [
+    31,
+    55
+   ]
+  }
+ },
+ "Brain v2 (CRWD, AMZN)": {
+  "n": 39,
+  "mix": {
+   "buy": 4,
+   "hold": 20,
+   "sell": 15
+  },
+  "soft": 0.48717948717948717,
+  "hold": 0.5897435897435898,
+  "buy": 0.3333333333333333,
+  "sell": 0.38461538461538464,
+  "dir_right": [
+   12,
+   19
+  ],
+  "dir_ci": [
+   0.4103915749815672,
+   0.8085072762372616
+  ],
+  "band_right": 9,
+  "mean_signed": 1.799593692698611,
+  "big": 16,
+  "caught": 4,
+  "missed": 10,
+  "wrong_way": 5,
+  "macro_f1": 0.33375420875420875,
+  "hold_macro_f1": 0.19298245614035084,
+  "scorecard": {
+   "n": 39,
+   "mix": {
+    "buy": 4,
+    "hold": 20,
+    "sell": 15
+   },
+   "coverage": 0.48717948717948717,
+   "accuracy": 0.48717948717948717,
+   "accuracy_ci95": [
+    0.3157894736842105,
+    0.6500290697674417
+   ],
+   "baselines": {
+    "always_hold": 0.5897435897435898,
+    "always_buy": 0.3333333333333333,
+    "always_sell": 0.38461538461538464,
+    "perfect_sign": 0.717948717948718
+   },
+   "vs_always_hold": {
+    "diff_pts": -10.256410256410259,
+    "ci95": [
+     -28.580827067669173,
+     8.113738738738709
+    ]
+   },
+   "trades": {
+    "n": 19,
+    "direction_right": 12,
+    "direction_right_ci95": [
+     0.4103915749815672,
+     0.8085072762372616
+    ],
+    "reached_band": 9,
+    "reached_band_ci95": [
+     0.27329505487448547,
+     0.6829251748817489
+    ],
+    "mean_signed_return_pct": 1.799593692698611,
+    "mean_signed_return_ci95": [
+     -0.5394158195359827,
+     4.060759161807615
+    ]
+   },
+   "holds": {
+    "n": 20,
+    "inside_critical": 10,
+    "inside_critical_ci95": [
+     0.2992949144298199,
+     0.7007050855701801
+    ],
+    "all_weeks_inside_critical_share": 0.5897435897435898
+   },
+   "big_moves": {
+    "n": 16,
+    "caught": 4,
+    "missed_while_holding": 10,
+    "wrong_way": 5
+   },
+   "macro_f1": 0.33375420875420875,
+   "shuffled": {
+    "n_shuffle": 5000,
+    "accuracy": 0.48445641025641023,
+    "p_accuracy": 0.5572885422915417,
+    "caught_expected": 4.1846,
+    "p_caught": 0.6614677064587082
+   }
+  },
+  "shuffled": {
+   "caught": 4,
+   "caught_shuffled": 4.1592,
+   "p_caught": 0.6632,
+   "f1_shuffled": 0.3158112443697986,
+   "p_f1": 0.415,
+   "acc_shuffled": 0.48362564102564104,
+   "p_acc": 0.5534
+  },
+  "gate_open": 0.1282051282051282,
+  "trades_in_gate_only": 0.6410256410256411,
+  "trades_left": 3,
+  "p_big_auc": 0.7581521739130435,
+  "fisher_p": 0.33321307959795166,
+  "rule": {
+   "mix": [
+    3,
+    2,
+    34
+   ],
+   "soft": 0.5897435897435898,
+   "minus_arm": 0.10256410256410259,
+   "ci": [
+    -0.0789473684210526,
+    0.2857142857142857
+   ],
+   "mcnemar": [
+    8,
+    4,
+    0.3876953125
+   ],
+   "dir_right": [
+    1,
+    5
+   ]
+  }
+ },
+ "Kronos-tier rule (7 megacaps)": {
+  "n": 182,
+  "mix": {
+   "buy": 21,
+   "hold": 143,
+   "sell": 18
+  },
+  "soft": 0.6978021978021978,
+  "hold": 0.7582417582417582,
+  "buy": 0.29120879120879123,
+  "sell": 0.33516483516483514,
+  "dir_right": [
+   22,
+   39
+  ],
+  "dir_ci": [
+   0.40975423474522105,
+   0.7069547583829534
+  ],
+  "band_right": 17,
+  "mean_signed": 1.2264066440989048,
+  "big": 44,
+  "caught": 9,
+  "missed": 33,
+  "wrong_way": 9,
+  "macro_f1": 0.4124668435013262,
+  "hold_macro_f1": 0.2518518518518518,
+  "scorecard": {
+   "n": 182,
+   "mix": {
+    "buy": 21,
+    "hold": 143,
+    "sell": 18
+   },
+   "coverage": 0.21428571428571427,
+   "accuracy": 0.6978021978021978,
+   "accuracy_ci95": [
+    0.6318681318681318,
+    0.7582417582417582
+   ],
+   "baselines": {
+    "always_hold": 0.7582417582417582,
+    "always_buy": 0.29120879120879123,
+    "always_sell": 0.33516483516483514,
+    "perfect_sign": 0.6263736263736264
+   },
+   "vs_always_hold": {
+    "diff_pts": -6.043956043956045,
+    "ci95": [
+     -12.637362637362637,
+     0.5494505494505495
+    ]
+   },
+   "trades": {
+    "n": 39,
+    "direction_right": 22,
+    "direction_right_ci95": [
+     0.40975423474522105,
+     0.7069547583829534
+    ],
+    "reached_band": 17,
+    "reached_band_ci95": [
+     0.2930452416170466,
+     0.5902457652547789
+    ],
+    "mean_signed_return_pct": 1.2264066440989048,
+    "mean_signed_return_ci95": [
+     -0.6852622631924578,
+     3.2362770972153876
+    ]
+   },
+   "holds": {
+    "n": 143,
+    "inside_critical": 110,
+    "inside_critical_ci95": [
+     0.6936769312209806,
+     0.8306976329352259
+    ],
+    "all_weeks_inside_critical_share": 0.7582417582417582
+   },
+   "big_moves": {
+    "n": 44,
+    "caught": 9,
+    "missed_while_holding": 33,
+    "wrong_way": 9
+   },
+   "macro_f1": 0.4124668435013262,
+   "shuffled": {
+    "n_shuffle": 5000,
+    "accuracy": 0.6627934065934067,
+    "p_accuracy": 0.06958608278344332,
+    "caught_expected": 4.6888,
+    "p_caught": 0.03079384123175365
+   }
+  },
+  "shuffled": {
+   "caught": 9,
+   "caught_shuffled": 4.6824,
+   "p_caught": 0.029,
+   "f1_shuffled": 0.31926957561478575,
+   "p_f1": 0.02,
+   "acc_shuffled": 0.6628593406593407,
+   "p_acc": 0.0678
+  },
+  "gate_open": 0.03296703296703297,
+  "trades_in_gate_only": 0.7637362637362637,
+  "trades_left": 1,
+  "p_big_auc": 0.741106719367589,
+  "fisher_p": 0.5300293354770683,
+  "rule": {
+   "mix": [
+    5,
+    1,
+    176
+   ],
+   "soft": 0.7472527472527473,
+   "minus_arm": 0.0494505494505495,
+   "ci": [
+    -0.027472527472527486,
+    0.1208791208791209
+   ],
+   "mcnemar": [
+    20,
+    11,
+    0.14961278438568115
+   ],
+   "dir_right": [
+    1,
+    6
+   ]
+  }
+ },
+ "rule_vs_all_journalled": {
+  "n": 325,
+  "rule": 0.6461538461538462,
+  "arms": 0.5815384615384616,
+  "ci": [
+   0.0,
+   0.13271604938271597
+  ],
+  "mcnemar": [
+   48,
+   27
+  ]
+ },
+ "pm_zone": {
+  "CRWD and AMZN": {
+   "n": 35,
+   "realised_big": 0.37142857142857144,
+   "pm_big": 0.4125714285714286,
+   "model_big": 0.3305387133079885,
+   "pm_auc": 0.652097902097902,
+   "model_auc": 0.7377622377622378,
+   "pm_brier": 0.22159428571428574,
+   "model_brier": 0.19587515623457932,
+   "base_brier": 0.23346938775510204
+  },
+  "AMZN": {
+   "n": 24,
+   "realised_big": 0.20833333333333334,
+   "pm_big": 0.35874999999999996,
+   "model_big": 0.23279542194099426,
+   "pm_auc": 0.4473684210526316,
+   "model_auc": 0.5052631578947369,
+   "pm_brier": 0.1909708333333333,
+   "model_brier": 0.1769075594132686,
+   "base_brier": 0.16493055555555555
+  }
+ },
+ "forecast_band": {
+  "1w:legacy journals, 4 tickers": {
+   "n": 104,
+   "inside": 0.8461538461538461,
+   "implied_big": 0.6858275003478925,
+   "realised_big": 0.5865384615384616,
+   "width_auc": 0.6492565764391918,
+   "implied_flat": 0.1309716376561022,
+   "realised_flat": 0.17307692307692307,
+   "p_up_auc": 0.5441558441558442
+  },
+  "1w:Brain v2 journals": {
+   "n": 39,
+   "inside": 0.8205128205128205,
+   "implied_big": 0.549681813907272,
+   "realised_big": 0.41025641025641024,
+   "width_auc": 0.75,
+   "implied_flat": 0.1917194361785918,
+   "realised_flat": 0.28205128205128205,
+   "p_up_auc": 0.5486842105263158
+  },
+  "1w:legacy journals, AMZN": {
+   "n": 26,
+   "inside": 0.8846153846153846,
+   "implied_big": 0.4660346653156626,
+   "realised_big": 0.23076923076923078,
+   "width_auc": 0.4916666666666667,
+   "implied_flat": 0.23003319845602885,
+   "realised_flat": 0.4230769230769231,
+   "p_up_auc": 0.4674556213017752
+  },
+  "1w:legacy journals, CRWD": {
+   "n": 26,
+   "inside": 0.7692307692307693,
+   "implied_big": 0.6970706504653712,
+   "realised_big": 0.8076923076923077,
+   "width_auc": 0.5333333333333333,
+   "implied_flat": 0.12388549705868795,
+   "realised_flat": 0.038461538461538464,
+   "p_up_auc": 0.5088757396449705
+  },
+  "1w:legacy journals, RKLB": {
+   "n": 26,
+   "inside": 0.8846153846153846,
+   "implied_big": 0.7883961337068134,
+   "realised_big": 0.5769230769230769,
+   "width_auc": 0.6242424242424243,
+   "implied_flat": 0.08572755726285271,
+   "realised_flat": 0.07692307692307693,
+   "p_up_auc": 0.706060606060606
+  },
+  "1w:legacy journals, SMCI": {
+   "n": 26,
+   "inside": 0.8461538461538461,
+   "implied_big": 0.7918085519037223,
+   "realised_big": 0.7307692307692307,
+   "width_auc": 0.41353383458646614,
+   "implied_flat": 0.08424029784683937,
+   "realised_flat": 0.15384615384615385,
+   "p_up_auc": 0.5178571428571428
+  },
+  "1m:legacy journals, 4 tickers": {
+   "n": 96,
+   "inside": 0.9583333333333334,
+   "implied_big": 0.6525562903797133,
+   "realised_big": 0.5416666666666666,
+   "width_auc": 0.7526223776223777,
+   "implied_flat": 0.1462205826202499,
+   "realised_flat": 0.22916666666666666,
+   "p_up_auc": 0.5623913043478261
+  },
+  "1m:Brain v2 journals": {
+   "n": 35,
+   "inside": 0.9714285714285714,
+   "implied_big": 0.500960077116263,
+   "realised_big": 0.2857142857142857,
+   "width_auc": 0.756,
+   "implied_flat": 0.21612465051109322,
+   "realised_flat": 0.4,
+   "p_up_auc": 0.44281045751633985
+  },
+  "1m:legacy journals, AMZN": {
+   "n": 24,
+   "inside": 1.0,
+   "implied_big": 0.418926444576217,
+   "realised_big": 0.16666666666666666,
+   "width_auc": 0.75,
+   "implied_flat": 0.2551638161707623,
+   "realised_flat": 0.4583333333333333,
+   "p_up_auc": 0.3916083916083916
+  },
+  "1m:legacy journals, CRWD": {
+   "n": 24,
+   "inside": 0.9166666666666666,
+   "implied_big": 0.6664301787949883,
+   "realised_big": 0.5,
+   "width_auc": 0.47916666666666663,
+   "implied_flat": 0.13681657150027557,
+   "realised_flat": 0.25,
+   "p_up_auc": 0.6555555555555554
+  },
+  "1m:legacy journals, RKLB": {
+   "n": 24,
+   "inside": 1.0,
+   "implied_big": 0.7707942816943318,
+   "realised_big": 0.6666666666666666,
+   "width_auc": 0.5390625,
+   "implied_flat": 0.09298647015304516,
+   "realised_flat": 0.16666666666666666,
+   "p_up_auc": 0.65625
+  },
+  "1m:legacy journals, SMCI": {
+   "n": 24,
+   "inside": 0.9166666666666666,
+   "implied_big": 0.7540742564533159,
+   "realised_big": 0.8333333333333334,
+   "width_auc": 0.55,
+   "implied_flat": 0.0999154726569166,
+   "realised_flat": 0.041666666666666664,
+   "p_up_auc": 0.44999999999999996
+  },
+  "panel:1w:all 244 stocks, 2010-2026": {
+   "n": 183158,
+   "inside": 0.9032693084659147,
+   "mult_80": 0.8783065911699209,
+   "implied_big": 0.3271877278101408,
+   "realised_big": 0.2117516024416078,
+   "implied_flat": 0.3294985580969735,
+   "realised_flat": 0.4470948579914609
+  },
+  "panel:1w:7 megacaps": {
+   "n": 5963,
+   "inside": 0.8896528592990106,
+   "mult_80": 0.935735493717563,
+   "implied_big": 0.3052433515659195,
+   "realised_big": 0.20107328525909776,
+   "implied_flat": 0.3378783602347234,
+   "realised_flat": 0.43048800939124604
+  },
+  "panel:1w:SMCI, RKLB, CRWD, AMZN": {
+   "n": 2362,
+   "inside": 0.882303132938188,
+   "mult_80": 0.9401265212170458,
+   "implied_big": 0.49482540123794333,
+   "realised_big": 0.3763759525825571,
+   "implied_flat": 0.22557894712319235,
+   "realised_flat": 0.3264182895850974
+  },
+  "panel:1m:all 244 stocks, 2010-2026": {
+   "n": 182426,
+   "inside": 0.896072928201024,
+   "mult_80": 0.9191268708812369,
+   "implied_big": 0.33627374161962037,
+   "realised_big": 0.22866806266650588,
+   "implied_flat": 0.32272121897282363,
+   "realised_flat": 0.408741078574326
+  },
+  "panel:1m:7 megacaps": {
+   "n": 5942,
+   "inside": 0.8754628071356446,
+   "mult_80": 0.9940630378834103,
+   "implied_big": 0.31498087535930164,
+   "realised_big": 0.2271962302255133,
+   "implied_flat": 0.33074798912072023,
+   "realised_flat": 0.38606529787950183
+  },
+  "panel:1m:SMCI, RKLB, CRWD, AMZN": {
+   "n": 2350,
+   "inside": 0.8693617021276596,
+   "mult_80": 0.9686120703798093,
+   "implied_big": 0.5031236082181805,
+   "realised_big": 0.40893617021276596,
+   "implied_flat": 0.2209360343344226,
+   "realised_flat": 0.26468085106382977
+  }
+ },
+ "gate": {
+  "model:all 244": {
+   "open": 0.09657281384183924,
+   "hold_closed": 0.8062804728331404,
+   "hold_open": 0.38876127973748975,
+   "moved_open": 0.8366694011484823
+  },
+  "model:7 megacaps": {
+   "open": 0.04987468671679198,
+   "hold_closed": 0.8169348456871538,
+   "hold_open": 0.457286432160804,
+   "moved_open": 0.7839195979899497
+  },
+  "model:SMCI, RKLB, CRWD, AMZN": {
+   "open": 0.24597701149425288,
+   "hold_closed": 0.6623475609756098,
+   "hold_open": 0.4182242990654206,
+   "moved_open": 0.8037383177570093
+  },
+  "model:2022 only": {
+   "open": 0.2577860254962078,
+   "hold_closed": 0.7235569083596043,
+   "hold_open": 0.48262910798122066,
+   "moved_open": 0.7777777777777778
+  },
+  "plain volatility (no model):all 244": {
+   "open": 0.12018918447863357,
+   "hold_closed": 0.8109675386069966,
+   "hold_open": 0.43649067299452904,
+   "moved_open": 0.8089117395029991
+  },
+  "plain volatility (no model):7 megacaps": {
+   "open": 0.04285714285714286,
+   "hold_closed": 0.8072793925111286,
+   "hold_open": 0.6140350877192983,
+   "moved_open": 0.695906432748538
+  },
+  "plain volatility (no model):SMCI, RKLB, CRWD, AMZN": {
+   "open": 0.3235632183908046,
+   "hold_closed": 0.6796941376380629,
+   "hold_open": 0.4404973357015986,
+   "moved_open": 0.7921847246891652
+  },
+  "plain volatility (no model):2022 only": {
+   "open": 0.20485718896240115,
+   "hold_closed": 0.7296803652968037,
+   "hold_open": 0.3966128397006696,
+   "moved_open": 0.8243402914533281
+  }
+ },
+ "size_skill": {
+  "1w:model": {
+   "pooled": 0.7856570545037437,
+   "within": 0.6944308677184571,
+   "across": 0.7917889766052193
+  },
+  "1w:ATR%": {
+   "pooled": 0.7642590458566179,
+   "within": 0.6487606600655572,
+   "across": 0.7593044645511432
+  },
+  "1w:60-session sd of weekly returns": {
+   "pooled": 0.7427187087703406,
+   "within": 0.6106198498804941,
+   "across": 0.7486321058913289
+  },
+  "1w:the stock's own past big-move rate (no timing)": {
+   "pooled": 0.7155789337910636,
+   "within": 0.49748979634169954,
+   "across": 0.7430305140361851
+  },
+  "1m:model": {
+   "pooled": 0.7652904249818823,
+   "within": 0.6470058234454503,
+   "across": 0.7623366281501092
+  },
+  "1m:ATR%": {
+   "pooled": 0.7506341890424795,
+   "within": 0.6201039706632744,
+   "across": 0.7450867947334694
+  },
+  "1m:60-session sd of weekly returns": {
+   "pooled": 0.7374141826637323,
+   "within": 0.5959377053522908,
+   "across": 0.7406289104112603
+  },
+  "1m:the stock's own past big-move rate (no timing)": {
+   "pooled": 0.7186399939346664,
+   "within": 0.4849894824748034,
+   "across": 0.7372677462663578
+  }
+ },
+ "gate_window": {
+  "all 244 stocks": {
+   "n": 6588,
+   "open": 0.1428354584092289,
+   "hold_closed": 0.7384451921374181,
+   "hold_open": 0.3783209351753454,
+   "p_big": 0.3141449570082003,
+   "realised_big": 0.31299332119004253
+  },
+  "SMCI, RKLB, CRWD, AMZN": {
+   "n": 108,
+   "open": 0.5092592592592593,
+   "hold_closed": 0.5283018867924528,
+   "hold_open": 0.34545454545454546,
+   "p_big": 0.5115059037885131,
+   "realised_big": 0.5648148148148148
+  },
+  "SMCI": {
+   "n": 27,
+   "open": 0.8888888888888888,
+   "hold_closed": 0.3333333333333333,
+   "hold_open": 0.2916666666666667,
+   "p_big": 0.6380685014296152,
+   "realised_big": 0.7037037037037037
+  },
+  "RKLB": {
+   "n": 27,
+   "open": 0.8888888888888888,
+   "hold_closed": 0.3333333333333333,
+   "hold_open": 0.4583333333333333,
+   "p_big": 0.6438740797139685,
+   "realised_big": 0.5555555555555556
+  },
+  "CRWD": {
+   "n": 27,
+   "open": 0.25925925925925924,
+   "hold_closed": 0.25,
+   "hold_open": 0.14285714285714285,
+   "p_big": 0.5104660427503162,
+   "realised_big": 0.7777777777777778
+  },
+  "AMZN": {
+   "n": 27,
+   "open": 0.0,
+   "hold_closed": 0.7777777777777778,
+   "hold_open": null,
+   "p_big": 0.25361499126015224,
+   "realised_big": 0.2222222222222222
+  },
+  "per_ticker_gap": {
+   "sd": 0.0848205496296558,
+   "under_by_20": 4,
+   "worst": {
+    "CRWD": 0.26731173502746164,
+    "NVDA": 0.26232783148052363,
+    "PANW": 0.2521705071828465,
+    "ADBE": 0.22115590034203653
+   }
+  }
+ },
+ "tokens": {
+  "Brain v2 AMZN": {
+   "n": 26,
+   "gate_open": 0,
+   "trades": 12,
+   "trades_in_gate": 0,
+   "tokens": 372266.0,
+   "tokens_gate_closed": 372266.0,
+   "desk_ok_closed": 0.5384615384615384,
+   "hold_ok_closed": 0.7692307692307693
+  },
+  "Brain v2 CRWD": {
+   "n": 13,
+   "gate_open": 5,
+   "trades": 7,
+   "trades_in_gate": 3,
+   "tokens": 190320.0,
+   "tokens_gate_closed": 121809.0,
+   "desk_ok_closed": 0.25,
+   "hold_ok_closed": 0.25
+  },
+  "legacy AMZN": {
+   "n": 26,
+   "gate_open": 0,
+   "trades": 1,
+   "trades_in_gate": 0,
+   "tokens": 402805.0,
+   "tokens_gate_closed": 402805.0,
+   "desk_ok_closed": 0.7692307692307693,
+   "hold_ok_closed": 0.7692307692307693
+  },
+  "legacy CRWD": {
+   "n": 26,
+   "gate_open": 7,
+   "trades": 1,
+   "trades_in_gate": 0,
+   "tokens": 418454.0,
+   "tokens_gate_closed": 311493.0,
+   "desk_ok_closed": 0.21052631578947367,
+   "hold_ok_closed": 0.21052631578947367
+  },
+  "legacy RKLB": {
+   "n": 26,
+   "gate_open": 24,
+   "trades": 0,
+   "trades_in_gate": 0,
+   "tokens": 395832.0,
+   "tokens_gate_closed": 33498.0,
+   "desk_ok_closed": 0.0,
+   "hold_ok_closed": 0.0
+  },
+  "legacy SMCI": {
+   "n": 26,
+   "gate_open": 24,
+   "trades": 0,
+   "trades_in_gate": 0,
+   "tokens": 421384.0,
+   "tokens_gate_closed": 33128.0,
+   "desk_ok_closed": 0.0,
+   "hold_ok_closed": 0.0
+  },
+  "Brain v2 all": {
+   "n": 39,
+   "gate_open": 5,
+   "trades": 19,
+   "trades_in_gate": 3,
+   "tokens": 562586.0,
+   "tokens_gate_closed": 494075.0,
+   "desk_ok_closed": 0.47058823529411764,
+   "hold_ok_closed": 0.6470588235294118
+  },
+  "legacy all": {
+   "n": 104,
+   "gate_open": 55,
+   "trades": 2,
+   "trades_in_gate": 0,
+   "tokens": 1638475.0,
+   "tokens_gate_closed": 780924.0,
+   "desk_ok_closed": 0.4897959183673469,
+   "hold_ok_closed": 0.4897959183673469
+  }
+ }
+}

@@ -1,0 +1,1487 @@
+{
+ "n": 104,
+ "horizons": {
+  "1d": {
+   "original": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.46153846153846156,
+    "accuracy_ci95": [
+     0.36538461538461536,
+     0.5576923076923077
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 1,
+      "GRAY-": 0,
+      "DOWN": 1
+     },
+     "hold": {
+      "UP": 24,
+      "GRAY+": 12,
+      "FLAT": 22,
+      "GRAY-": 14,
+      "DOWN": 30
+     },
+     "sell": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     }
+    },
+    "zone_counts": {
+     "UP": 24,
+     "GRAY+": 12,
+     "FLAT": 23,
+     "GRAY-": 14,
+     "DOWN": 31
+    },
+    "up_capture": 0.0,
+    "down_capture": 0.0,
+    "flat_respect": 0.9565217391304348,
+    "macro_f1": 0.14814814814814814,
+    "wrong_way": 1,
+    "missed_big_moves": 54,
+    "coverage": 0.019230769230769232,
+    "mix": {
+     "buy": 2,
+     "hold": 102,
+     "sell": 0
+    },
+    "mcnemar_vs_original": null,
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 2,
+      "hold": 102,
+      "sell": 0
+     },
+     "coverage": 0.019230769230769232,
+     "accuracy": 0.46153846153846156,
+     "accuracy_ci95": [
+      0.38461538461538464,
+      0.5480769230769231
+     ],
+     "baselines": {
+      "always_hold": 0.47115384615384615,
+      "always_buy": 0.34615384615384615,
+      "always_sell": 0.4326923076923077,
+      "perfect_sign": 0.7788461538461539
+     },
+     "vs_always_hold": {
+      "diff_pts": -0.9615384615384581,
+      "ci95": [
+       -2.8846153846153846,
+       0.0
+      ]
+     },
+     "trades": {
+      "n": 2,
+      "direction_right": 1,
+      "direction_right_ci95": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "reached_band": 0,
+      "reached_band_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "mean_signed_return_pct": -1.743334994485013,
+      "mean_signed_return_ci95": [
+       -3.6979250307555005,
+       0.21125504178547416
+      ]
+     },
+     "holds": {
+      "n": 102,
+      "inside_critical": 48,
+      "inside_critical_ci95": [
+       0.37655749862560384,
+       0.5667540159395578
+      ],
+      "all_weeks_inside_critical_share": 0.47115384615384615
+     },
+     "big_moves": {
+      "n": 55,
+      "caught": 0,
+      "missed_while_holding": 54,
+      "wrong_way": 1
+     },
+     "macro_f1": 0.14814814814814814,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.46867692307692316,
+      "p_accuracy": 0.8812237552489502,
+      "caught_expected": 0.4442,
+      "p_caught": 1.0
+     }
+    }
+   },
+   "T0": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.36538461538461536,
+    "accuracy_ci95": [
+     0.27884615384615385,
+     0.46153846153846156
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 21,
+      "GRAY+": 10,
+      "FLAT": 19,
+      "GRAY-": 12,
+      "DOWN": 27
+     },
+     "hold": {
+      "UP": 2,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 1,
+      "DOWN": 1
+     },
+     "sell": {
+      "UP": 1,
+      "GRAY+": 2,
+      "FLAT": 2,
+      "GRAY-": 1,
+      "DOWN": 3
+     }
+    },
+    "zone_counts": {
+     "UP": 24,
+     "GRAY+": 12,
+     "FLAT": 23,
+     "GRAY-": 14,
+     "DOWN": 31
+    },
+    "up_capture": 0.875,
+    "down_capture": 0.0967741935483871,
+    "flat_respect": 0.08695652173913043,
+    "macro_f1": 0.25551925551925553,
+    "wrong_way": 42,
+    "missed_big_moves": 3,
+    "coverage": 0.9423076923076923,
+    "mix": {
+     "buy": 89,
+     "hold": 6,
+     "sell": 9
+    },
+    "mcnemar_vs_original": {
+     "b_better": 24,
+     "a_better": 34,
+     "p_exact": 0.237
+    },
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 89,
+      "hold": 6,
+      "sell": 9
+     },
+     "coverage": 0.9423076923076923,
+     "accuracy": 0.36538461538461536,
+     "accuracy_ci95": [
+      0.25,
+      0.49038461538461536
+     ],
+     "baselines": {
+      "always_hold": 0.47115384615384615,
+      "always_buy": 0.34615384615384615,
+      "always_sell": 0.4326923076923077,
+      "perfect_sign": 0.7788461538461539
+     },
+     "vs_always_hold": {
+      "diff_pts": -10.576923076923078,
+      "ci95": [
+       -25.96153846153846,
+       5.769230769230769
+      ]
+     },
+     "trades": {
+      "n": 98,
+      "direction_right": 47,
+      "direction_right_ci95": [
+       0.38332963929572583,
+       0.5773936800551093
+      ],
+      "reached_band": 35,
+      "reached_band_ci95": [
+       0.26931387894509207,
+       0.4557493565107532
+      ],
+      "mean_signed_return_pct": 0.17225911340954952,
+      "mean_signed_return_ci95": [
+       -0.8055143275239612,
+       1.1402523709024743
+      ]
+     },
+     "holds": {
+      "n": 6,
+      "inside_critical": 3,
+      "inside_critical_ci95": [
+       0.18761280689940868,
+       0.8123871931005913
+      ],
+      "all_weeks_inside_critical_share": 0.47115384615384615
+     },
+     "big_moves": {
+      "n": 55,
+      "caught": 24,
+      "missed_while_holding": 3,
+      "wrong_way": 42
+     },
+     "macro_f1": 0.25551925551925553,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.3601538461538462,
+      "p_accuracy": 0.49190161967606477,
+      "caught_expected": 23.1838,
+      "p_caught": 0.4433113377324535
+     }
+    }
+   },
+   "T1": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.4807692307692308,
+    "accuracy_ci95": [
+     0.38461538461538464,
+     0.5769230769230769
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 13,
+      "GRAY+": 5,
+      "FLAT": 9,
+      "GRAY-": 4,
+      "DOWN": 11
+     },
+     "hold": {
+      "UP": 1,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 1,
+      "DOWN": 0
+     },
+     "sell": {
+      "UP": 10,
+      "GRAY+": 7,
+      "FLAT": 12,
+      "GRAY-": 9,
+      "DOWN": 20
+     }
+    },
+    "zone_counts": {
+     "UP": 24,
+     "GRAY+": 12,
+     "FLAT": 23,
+     "GRAY-": 14,
+     "DOWN": 31
+    },
+    "up_capture": 0.5416666666666666,
+    "down_capture": 0.6451612903225806,
+    "flat_respect": 0.08695652173913043,
+    "macro_f1": 0.38597723673426626,
+    "wrong_way": 32,
+    "missed_big_moves": 1,
+    "coverage": 0.9615384615384616,
+    "mix": {
+     "buy": 42,
+     "hold": 4,
+     "sell": 58
+    },
+    "mcnemar_vs_original": {
+     "b_better": 33,
+     "a_better": 31,
+     "p_exact": 0.9007
+    },
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 42,
+      "hold": 4,
+      "sell": 58
+     },
+     "coverage": 0.9615384615384616,
+     "accuracy": 0.4807692307692308,
+     "accuracy_ci95": [
+      0.3942307692307692,
+      0.5673076923076923
+     ],
+     "baselines": {
+      "always_hold": 0.47115384615384615,
+      "always_buy": 0.34615384615384615,
+      "always_sell": 0.4326923076923077,
+      "perfect_sign": 0.7788461538461539
+     },
+     "vs_always_hold": {
+      "diff_pts": 0.9615384615384637,
+      "ci95": [
+       -13.461538461538462,
+       16.346153846153847
+      ]
+     },
+     "trades": {
+      "n": 100,
+      "direction_right": 63,
+      "direction_right_ci95": [
+       0.5322034757513312,
+       0.7181778743049083
+      ],
+      "reached_band": 47,
+      "reached_band_ci95": [
+       0.3751065198210374,
+       0.5671131686275227
+      ],
+      "mean_signed_return_pct": 0.5812108641110147,
+      "mean_signed_return_ci95": [
+       -0.3059559542706993,
+       1.5331580772954767
+      ]
+     },
+     "holds": {
+      "n": 4,
+      "inside_critical": 3,
+      "inside_critical_ci95": [
+       0.3006360524426366,
+       0.9544139373553637
+      ],
+      "all_weeks_inside_critical_share": 0.47115384615384615
+     },
+     "big_moves": {
+      "n": 55,
+      "caught": 33,
+      "missed_while_holding": 1,
+      "wrong_way": 32
+     },
+     "macro_f1": 0.38597723673426626,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.3981461538461538,
+      "p_accuracy": 0.03819236152769446,
+      "caught_expected": 26.8384,
+      "p_caught": 0.060787842431513694
+     }
+    }
+   },
+   "T1-llm": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.46153846153846156,
+    "accuracy_ci95": [
+     0.36538461538461536,
+     0.5576923076923077
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 4,
+      "GRAY+": 1,
+      "FLAT": 5,
+      "GRAY-": 2,
+      "DOWN": 2
+     },
+     "hold": {
+      "UP": 1,
+      "GRAY+": 1,
+      "FLAT": 1,
+      "GRAY-": 0,
+      "DOWN": 0
+     },
+     "sell": {
+      "UP": 19,
+      "GRAY+": 10,
+      "FLAT": 17,
+      "GRAY-": 12,
+      "DOWN": 29
+     }
+    },
+    "zone_counts": {
+     "UP": 24,
+     "GRAY+": 12,
+     "FLAT": 23,
+     "GRAY-": 14,
+     "DOWN": 31
+    },
+    "up_capture": 0.16666666666666666,
+    "down_capture": 0.9354838709677419,
+    "flat_respect": 0.043478260869565216,
+    "macro_f1": 0.30424603174603176,
+    "wrong_way": 33,
+    "missed_big_moves": 1,
+    "coverage": 0.9711538461538461,
+    "mix": {
+     "buy": 14,
+     "hold": 3,
+     "sell": 87
+    },
+    "mcnemar_vs_original": {
+     "b_better": 33,
+     "a_better": 33,
+     "p_exact": 1.0
+    },
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 14,
+      "hold": 3,
+      "sell": 87
+     },
+     "coverage": 0.9711538461538461,
+     "accuracy": 0.46153846153846156,
+     "accuracy_ci95": [
+      0.34615384615384615,
+      0.5769230769230769
+     ],
+     "baselines": {
+      "always_hold": 0.47115384615384615,
+      "always_buy": 0.34615384615384615,
+      "always_sell": 0.4326923076923077,
+      "perfect_sign": 0.7788461538461539
+     },
+     "vs_always_hold": {
+      "diff_pts": -0.9615384615384581,
+      "ci95": [
+       -16.346153846153847,
+       15.384615384615385
+      ]
+     },
+     "trades": {
+      "n": 101,
+      "direction_right": 60,
+      "direction_right_ci95": [
+       0.49654808521743277,
+       0.6846776877581798
+      ],
+      "reached_band": 46,
+      "reached_band_ci95": [
+       0.36173444762795837,
+       0.5524217651730671
+      ],
+      "mean_signed_return_pct": 0.5136038249376038,
+      "mean_signed_return_ci95": [
+       -0.5399734775079141,
+       1.534121319959405
+      ]
+     },
+     "holds": {
+      "n": 3,
+      "inside_critical": 2,
+      "inside_critical_ci95": [
+       0.2076549551264879,
+       0.9385096847238394
+      ],
+      "all_weeks_inside_critical_share": 0.47115384615384615
+     },
+     "big_moves": {
+      "n": 55,
+      "caught": 33,
+      "missed_while_holding": 1,
+      "wrong_way": 33
+     },
+     "macro_f1": 0.30424603174603176,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.4213961538461538,
+      "p_accuracy": 0.1401719656068786,
+      "caught_expected": 29.0576,
+      "p_caught": 0.09478104379124175
+     }
+    }
+   }
+  },
+  "1w": {
+   "original": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.41346153846153844,
+    "accuracy_ci95": [
+     0.3269230769230769,
+     0.5096153846153846
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 0,
+      "GRAY+": 1,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 1
+     },
+     "hold": {
+      "UP": 25,
+      "GRAY+": 12,
+      "FLAT": 18,
+      "GRAY-": 12,
+      "DOWN": 35
+     },
+     "sell": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     }
+    },
+    "zone_counts": {
+     "UP": 25,
+     "GRAY+": 13,
+     "FLAT": 18,
+     "GRAY-": 12,
+     "DOWN": 36
+    },
+    "up_capture": 0.0,
+    "down_capture": 0.0,
+    "flat_respect": 1.0,
+    "macro_f1": 0.125,
+    "wrong_way": 1,
+    "missed_big_moves": 60,
+    "coverage": 0.019230769230769232,
+    "mix": {
+     "buy": 2,
+     "hold": 102,
+     "sell": 0
+    },
+    "mcnemar_vs_original": null,
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 2,
+      "hold": 102,
+      "sell": 0
+     },
+     "coverage": 0.019230769230769232,
+     "accuracy": 0.41346153846153844,
+     "accuracy_ci95": [
+      0.33653846153846156,
+      0.5
+     ],
+     "baselines": {
+      "always_hold": 0.41346153846153844,
+      "always_buy": 0.36538461538461536,
+      "always_sell": 0.46153846153846156,
+      "perfect_sign": 0.8269230769230769
+     },
+     "vs_always_hold": {
+      "diff_pts": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ]
+     },
+     "trades": {
+      "n": 2,
+      "direction_right": 1,
+      "direction_right_ci95": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "reached_band": 1,
+      "reached_band_ci95": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "mean_signed_return_pct": -3.5635343316321455,
+      "mean_signed_return_ci95": [
+       -9.259914541866188,
+       2.1328458786018967
+      ]
+     },
+     "holds": {
+      "n": 102,
+      "inside_critical": 42,
+      "inside_critical_ci95": [
+       0.3211503544990474,
+       0.5087841891964372
+      ],
+      "all_weeks_inside_critical_share": 0.41346153846153844
+     },
+     "big_moves": {
+      "n": 61,
+      "caught": 0,
+      "missed_while_holding": 60,
+      "wrong_way": 1
+     },
+     "macro_f1": 0.125,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.4124576923076923,
+      "p_accuracy": 0.6464707058588283,
+      "caught_expected": 0.4724,
+      "p_caught": 1.0
+     }
+    }
+   },
+   "T0": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.3269230769230769,
+    "accuracy_ci95": [
+     0.2403846153846154,
+     0.4230769230769231
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 20,
+      "GRAY+": 10,
+      "FLAT": 16,
+      "GRAY-": 12,
+      "DOWN": 31
+     },
+     "hold": {
+      "UP": 3,
+      "GRAY+": 1,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 2
+     },
+     "sell": {
+      "UP": 2,
+      "GRAY+": 2,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 3
+     }
+    },
+    "zone_counts": {
+     "UP": 25,
+     "GRAY+": 13,
+     "FLAT": 18,
+     "GRAY-": 12,
+     "DOWN": 36
+    },
+    "up_capture": 0.8,
+    "down_capture": 0.08333333333333333,
+    "flat_respect": 0.0,
+    "macro_f1": 0.19143916413886078,
+    "wrong_way": 47,
+    "missed_big_moves": 5,
+    "coverage": 0.9423076923076923,
+    "mix": {
+     "buy": 89,
+     "hold": 6,
+     "sell": 9
+    },
+    "mcnemar_vs_original": {
+     "b_better": 23,
+     "a_better": 32,
+     "p_exact": 0.2806
+    },
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 89,
+      "hold": 6,
+      "sell": 9
+     },
+     "coverage": 0.9423076923076923,
+     "accuracy": 0.3269230769230769,
+     "accuracy_ci95": [
+      0.23076923076923078,
+      0.4230769230769231
+     ],
+     "baselines": {
+      "always_hold": 0.41346153846153844,
+      "always_buy": 0.36538461538461536,
+      "always_sell": 0.46153846153846156,
+      "perfect_sign": 0.8269230769230769
+     },
+     "vs_always_hold": {
+      "diff_pts": -8.653846153846152,
+      "ci95": [
+       -22.139423076923077,
+       5.769230769230769
+      ]
+     },
+     "trades": {
+      "n": 98,
+      "direction_right": 42,
+      "direction_right_ci95": [
+       0.3351141839487037,
+       0.5274174337792189
+      ],
+      "reached_band": 33,
+      "reached_band_ci95": [
+       0.25089992900091485,
+       0.4348866258057654
+      ],
+      "mean_signed_return_pct": -1.2886349174259522,
+      "mean_signed_return_ci95": [
+       -3.6054254665630987,
+       0.9183392953267022
+      ]
+     },
+     "holds": {
+      "n": 6,
+      "inside_critical": 1,
+      "inside_critical_ci95": [
+       0.03005258587173032,
+       0.563509436563646
+      ],
+      "all_weeks_inside_critical_share": 0.41346153846153844
+     },
+     "big_moves": {
+      "n": 61,
+      "caught": 23,
+      "missed_while_holding": 5,
+      "wrong_way": 47
+     },
+     "macro_f1": 0.19143916413886078,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.3766326923076923,
+      "p_accuracy": 0.9678064387122576,
+      "caught_expected": 24.5096,
+      "p_caught": 0.7998400319936013
+     }
+    }
+   },
+   "T1": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.46153846153846156,
+    "accuracy_ci95": [
+     0.36538461538461536,
+     0.5576923076923077
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 9,
+      "GRAY+": 6,
+      "FLAT": 9,
+      "GRAY-": 2,
+      "DOWN": 16
+     },
+     "hold": {
+      "UP": 0,
+      "GRAY+": 1,
+      "FLAT": 2,
+      "GRAY-": 1,
+      "DOWN": 0
+     },
+     "sell": {
+      "UP": 16,
+      "GRAY+": 6,
+      "FLAT": 7,
+      "GRAY-": 9,
+      "DOWN": 20
+     }
+    },
+    "zone_counts": {
+     "UP": 25,
+     "GRAY+": 13,
+     "FLAT": 18,
+     "GRAY-": 12,
+     "DOWN": 36
+    },
+    "up_capture": 0.36,
+    "down_capture": 0.5555555555555556,
+    "flat_respect": 0.1111111111111111,
+    "macro_f1": 0.33713795322892076,
+    "wrong_way": 40,
+    "missed_big_moves": 0,
+    "coverage": 0.9615384615384616,
+    "mix": {
+     "buy": 42,
+     "hold": 4,
+     "sell": 58
+    },
+    "mcnemar_vs_original": {
+     "b_better": 29,
+     "a_better": 24,
+     "p_exact": 0.5831
+    },
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 42,
+      "hold": 4,
+      "sell": 58
+     },
+     "coverage": 0.9615384615384616,
+     "accuracy": 0.46153846153846156,
+     "accuracy_ci95": [
+      0.33653846153846156,
+      0.5865384615384616
+     ],
+     "baselines": {
+      "always_hold": 0.41346153846153844,
+      "always_buy": 0.36538461538461536,
+      "always_sell": 0.46153846153846156,
+      "perfect_sign": 0.8269230769230769
+     },
+     "vs_always_hold": {
+      "diff_pts": 4.807692307692313,
+      "ci95": [
+       -11.538461538461538,
+       21.153846153846153
+      ]
+     },
+     "trades": {
+      "n": 100,
+      "direction_right": 50,
+      "direction_right_ci95": [
+       0.40382982859014716,
+       0.5961701714098528
+      ],
+      "reached_band": 44,
+      "reached_band_ci95": [
+       0.34671865400968327,
+       0.537720722887437
+      ],
+      "mean_signed_return_pct": 0.024206815719755453,
+      "mean_signed_return_ci95": [
+       -2.1938855292777144,
+       2.2862625941176455
+      ]
+     },
+     "holds": {
+      "n": 4,
+      "inside_critical": 4,
+      "inside_critical_ci95": [
+       0.5100999795960008,
+       1.0
+      ],
+      "all_weeks_inside_critical_share": 0.41346153846153844
+     },
+     "big_moves": {
+      "n": 61,
+      "caught": 29,
+      "missed_while_holding": 0,
+      "wrong_way": 40
+     },
+     "macro_f1": 0.33713795322892076,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.4204365384615385,
+      "p_accuracy": 0.20955808838232354,
+      "caught_expected": 30.1376,
+      "p_caught": 0.6666666666666666
+     }
+    }
+   },
+   "T1-llm": {
+    "n": 104,
+    "n_scored": 104,
+    "accuracy": 0.49038461538461536,
+    "accuracy_ci95": [
+     0.3942307692307692,
+     0.5865384615384616
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 3,
+      "GRAY+": 2,
+      "FLAT": 4,
+      "GRAY-": 1,
+      "DOWN": 4
+     },
+     "hold": {
+      "UP": 0,
+      "GRAY+": 2,
+      "FLAT": 1,
+      "GRAY-": 0,
+      "DOWN": 0
+     },
+     "sell": {
+      "UP": 22,
+      "GRAY+": 9,
+      "FLAT": 13,
+      "GRAY-": 11,
+      "DOWN": 32
+     }
+    },
+    "zone_counts": {
+     "UP": 25,
+     "GRAY+": 13,
+     "FLAT": 18,
+     "GRAY-": 12,
+     "DOWN": 36
+    },
+    "up_capture": 0.12,
+    "down_capture": 0.8888888888888888,
+    "flat_respect": 0.05555555555555555,
+    "macro_f1": 0.29776301595412474,
+    "wrong_way": 36,
+    "missed_big_moves": 0,
+    "coverage": 0.9711538461538461,
+    "mix": {
+     "buy": 14,
+     "hold": 3,
+     "sell": 87
+    },
+    "mcnemar_vs_original": {
+     "b_better": 35,
+     "a_better": 27,
+     "p_exact": 0.3742
+    },
+    "scorecard": {
+     "n": 104,
+     "mix": {
+      "buy": 14,
+      "hold": 3,
+      "sell": 87
+     },
+     "coverage": 0.9711538461538461,
+     "accuracy": 0.49038461538461536,
+     "accuracy_ci95": [
+      0.375,
+      0.6057692307692307
+     ],
+     "baselines": {
+      "always_hold": 0.41346153846153844,
+      "always_buy": 0.36538461538461536,
+      "always_sell": 0.46153846153846156,
+      "perfect_sign": 0.8269230769230769
+     },
+     "vs_always_hold": {
+      "diff_pts": 7.6923076923076925,
+      "ci95": [
+       -7.6923076923076925,
+       22.115384615384617
+      ]
+     },
+     "trades": {
+      "n": 101,
+      "direction_right": 53,
+      "direction_right_ci95": [
+       0.42824811910483207,
+       0.6194428737834871
+      ],
+      "reached_band": 48,
+      "reached_band_ci95": [
+       0.3805571262165129,
+       0.5717518808951678
+      ],
+      "mean_signed_return_pct": 1.0600691460926095,
+      "mean_signed_return_ci95": [
+       -1.422636683715417,
+       3.4979198565813676
+      ]
+     },
+     "holds": {
+      "n": 3,
+      "inside_critical": 3,
+      "inside_critical_ci95": [
+       0.43849391955098227,
+       1.0
+      ],
+      "all_weeks_inside_critical_share": 0.41346153846153844
+     },
+     "big_moves": {
+      "n": 61,
+      "caught": 35,
+      "missed_while_holding": 0,
+      "wrong_way": 36
+     },
+     "macro_f1": 0.29776301595412474,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.4468884615384615,
+      "p_accuracy": 0.11257748450309939,
+      "caught_expected": 33.4576,
+      "p_caught": 0.35552889422115574
+     }
+    }
+   }
+  },
+  "1m": {
+   "original": {
+    "n": 96,
+    "n_scored": 96,
+    "accuracy": 0.4479166666666667,
+    "accuracy_ci95": [
+     0.34375,
+     0.5520833333333334
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 0,
+      "GRAY+": 1,
+      "FLAT": 1,
+      "GRAY-": 0,
+      "DOWN": 0
+     },
+     "hold": {
+      "UP": 23,
+      "GRAY+": 11,
+      "FLAT": 21,
+      "GRAY-": 10,
+      "DOWN": 29
+     },
+     "sell": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 0,
+      "DOWN": 0
+     }
+    },
+    "zone_counts": {
+     "UP": 23,
+     "GRAY+": 12,
+     "FLAT": 22,
+     "GRAY-": 10,
+     "DOWN": 29
+    },
+    "up_capture": 0.0,
+    "down_capture": 0.0,
+    "flat_respect": 0.9545454545454546,
+    "macro_f1": 0.14736842105263157,
+    "wrong_way": 0,
+    "missed_big_moves": 52,
+    "coverage": 0.020833333333333332,
+    "mix": {
+     "buy": 2,
+     "hold": 94,
+     "sell": 0
+    },
+    "mcnemar_vs_original": null,
+    "scorecard": {
+     "n": 96,
+     "mix": {
+      "buy": 2,
+      "hold": 94,
+      "sell": 0
+     },
+     "coverage": 0.020833333333333332,
+     "accuracy": 0.4479166666666667,
+     "accuracy_ci95": [
+      0.375,
+      0.5208333333333334
+     ],
+     "baselines": {
+      "always_hold": 0.4583333333333333,
+      "always_buy": 0.3645833333333333,
+      "always_sell": 0.40625,
+      "perfect_sign": 0.7708333333333334
+     },
+     "vs_always_hold": {
+      "diff_pts": -1.041666666666663,
+      "ci95": [
+       -3.125,
+       0.0
+      ]
+     },
+     "trades": {
+      "n": 2,
+      "direction_right": 2,
+      "direction_right_ci95": [
+       0.34237195288961925,
+       1.0
+      ],
+      "reached_band": 1,
+      "reached_band_ci95": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "mean_signed_return_pct": 5.04668520335253,
+      "mean_signed_return_ci95": [
+       2.8234866460951524,
+       7.269883760609908
+      ]
+     },
+     "holds": {
+      "n": 94,
+      "inside_critical": 42,
+      "inside_critical_ci95": [
+       0.35036203477936345,
+       0.5474319506010882
+      ],
+      "all_weeks_inside_critical_share": 0.4583333333333333
+     },
+     "big_moves": {
+      "n": 52,
+      "caught": 0,
+      "missed_while_holding": 52,
+      "wrong_way": 0
+     },
+     "macro_f1": 0.14736842105263157,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.4559729166666666,
+      "p_accuracy": 0.8828234353129374,
+      "caught_expected": 0.4576,
+      "p_caught": 1.0
+     }
+    }
+   },
+   "T0": {
+    "n": 96,
+    "n_scored": 96,
+    "accuracy": 0.3854166666666667,
+    "accuracy_ci95": [
+     0.28125,
+     0.4791666666666667
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 19,
+      "GRAY+": 12,
+      "FLAT": 19,
+      "GRAY-": 8,
+      "DOWN": 27
+     },
+     "hold": {
+      "UP": 3,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 1,
+      "DOWN": 0
+     },
+     "sell": {
+      "UP": 1,
+      "GRAY+": 0,
+      "FLAT": 1,
+      "GRAY-": 1,
+      "DOWN": 2
+     }
+    },
+    "zone_counts": {
+     "UP": 23,
+     "GRAY+": 12,
+     "FLAT": 22,
+     "GRAY-": 10,
+     "DOWN": 29
+    },
+    "up_capture": 0.8260869565217391,
+    "down_capture": 0.06896551724137931,
+    "flat_respect": 0.09090909090909091,
+    "macro_f1": 0.23372615039281708,
+    "wrong_way": 36,
+    "missed_big_moves": 3,
+    "coverage": 0.9375,
+    "mix": {
+     "buy": 85,
+     "hold": 6,
+     "sell": 5
+    },
+    "mcnemar_vs_original": {
+     "b_better": 21,
+     "a_better": 27,
+     "p_exact": 0.4709
+    },
+    "scorecard": {
+     "n": 96,
+     "mix": {
+      "buy": 85,
+      "hold": 6,
+      "sell": 5
+     },
+     "coverage": 0.9375,
+     "accuracy": 0.3854166666666667,
+     "accuracy_ci95": [
+      0.28125,
+      0.4895833333333333
+     ],
+     "baselines": {
+      "always_hold": 0.4583333333333333,
+      "always_buy": 0.3645833333333333,
+      "always_sell": 0.40625,
+      "perfect_sign": 0.7708333333333334
+     },
+     "vs_always_hold": {
+      "diff_pts": -7.2916666666666625,
+      "ci95": [
+       -18.75,
+       4.166666666666667
+      ]
+     },
+     "trades": {
+      "n": 90,
+      "direction_right": 46,
+      "direction_right_ci95": [
+       0.40951565938168355,
+       0.6117968502089457
+      ],
+      "reached_band": 34,
+      "reached_band_ci95": [
+       0.2845581232563842,
+       0.4810042712466932
+      ],
+      "mean_signed_return_pct": -1.7302966530076607,
+      "mean_signed_return_ci95": [
+       -6.039841780658735,
+       2.6463630544910552
+      ]
+     },
+     "holds": {
+      "n": 6,
+      "inside_critical": 3,
+      "inside_critical_ci95": [
+       0.18761280689940868,
+       0.8123871931005913
+      ],
+      "all_weeks_inside_critical_share": 0.4583333333333333
+     },
+     "big_moves": {
+      "n": 52,
+      "caught": 21,
+      "missed_while_holding": 3,
+      "wrong_way": 36
+     },
+     "macro_f1": 0.23372615039281708,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.372825,
+      "p_accuracy": 0.39532093581283745,
+      "caught_expected": 21.8622,
+      "p_caught": 0.7668466306738653
+     }
+    }
+   },
+   "T1": {
+    "n": 96,
+    "n_scored": 96,
+    "accuracy": 0.4270833333333333,
+    "accuracy_ci95": [
+     0.3229166666666667,
+     0.5208333333333334
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 10,
+      "GRAY+": 5,
+      "FLAT": 12,
+      "GRAY-": 3,
+      "DOWN": 8
+     },
+     "hold": {
+      "UP": 0,
+      "GRAY+": 0,
+      "FLAT": 0,
+      "GRAY-": 2,
+      "DOWN": 2
+     },
+     "sell": {
+      "UP": 13,
+      "GRAY+": 7,
+      "FLAT": 10,
+      "GRAY-": 5,
+      "DOWN": 19
+     }
+    },
+    "zone_counts": {
+     "UP": 23,
+     "GRAY+": 12,
+     "FLAT": 22,
+     "GRAY-": 10,
+     "DOWN": 29
+    },
+    "up_capture": 0.43478260869565216,
+    "down_capture": 0.6551724137931034,
+    "flat_respect": 0.0,
+    "macro_f1": 0.3041899193905571,
+    "wrong_way": 31,
+    "missed_big_moves": 2,
+    "coverage": 0.9583333333333334,
+    "mix": {
+     "buy": 38,
+     "hold": 4,
+     "sell": 54
+    },
+    "mcnemar_vs_original": {
+     "b_better": 29,
+     "a_better": 31,
+     "p_exact": 0.8974
+    },
+    "scorecard": {
+     "n": 96,
+     "mix": {
+      "buy": 38,
+      "hold": 4,
+      "sell": 54
+     },
+     "coverage": 0.9583333333333334,
+     "accuracy": 0.4270833333333333,
+     "accuracy_ci95": [
+      0.3333333333333333,
+      0.5208333333333334
+     ],
+     "baselines": {
+      "always_hold": 0.4583333333333333,
+      "always_buy": 0.3645833333333333,
+      "always_sell": 0.40625,
+      "perfect_sign": 0.7708333333333334
+     },
+     "vs_always_hold": {
+      "diff_pts": -3.125,
+      "ci95": [
+       -16.666666666666668,
+       9.375
+      ]
+     },
+     "trades": {
+      "n": 92,
+      "direction_right": 48,
+      "direction_right_ci95": [
+       0.4208551790537802,
+       0.6208803512378676
+      ],
+      "reached_band": 39,
+      "reached_band_ci95": [
+       0.3279782090086152,
+       0.5259474349706172
+      ],
+      "mean_signed_return_pct": 2.2703836303320815,
+      "mean_signed_return_ci95": [
+       -0.9877260202428075,
+       5.408617127336197
+      ]
+     },
+     "holds": {
+      "n": 4,
+      "inside_critical": 2,
+      "inside_critical_ci95": [
+       0.15003570882017148,
+       0.8499642911798285
+      ],
+      "all_weeks_inside_critical_share": 0.4583333333333333
+     },
+     "big_moves": {
+      "n": 52,
+      "caught": 29,
+      "missed_while_holding": 2,
+      "wrong_way": 31
+     },
+     "macro_f1": 0.3041899193905571,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.3912166666666667,
+      "p_accuracy": 0.25774845030993804,
+      "caught_expected": 25.4032,
+      "p_caught": 0.1899620075984803
+     }
+    }
+   },
+   "T1-llm": {
+    "n": 96,
+    "n_scored": 96,
+    "accuracy": 0.4375,
+    "accuracy_ci95": [
+     0.34375,
+     0.5315104166666664
+    ],
+    "confusion": {
+     "buy": {
+      "UP": 2,
+      "GRAY+": 2,
+      "FLAT": 6,
+      "GRAY-": 2,
+      "DOWN": 1
+     },
+     "hold": {
+      "UP": 1,
+      "GRAY+": 0,
+      "FLAT": 2,
+      "GRAY-": 0,
+      "DOWN": 0
+     },
+     "sell": {
+      "UP": 20,
+      "GRAY+": 10,
+      "FLAT": 14,
+      "GRAY-": 8,
+      "DOWN": 28
+     }
+    },
+    "zone_counts": {
+     "UP": 23,
+     "GRAY+": 12,
+     "FLAT": 22,
+     "GRAY-": 10,
+     "DOWN": 29
+    },
+    "up_capture": 0.08695652173913043,
+    "down_capture": 0.9655172413793104,
+    "flat_respect": 0.09090909090909091,
+    "macro_f1": 0.30012820512820515,
+    "wrong_way": 33,
+    "missed_big_moves": 1,
+    "coverage": 0.96875,
+    "mix": {
+     "buy": 13,
+     "hold": 3,
+     "sell": 80
+    },
+    "mcnemar_vs_original": {
+     "b_better": 30,
+     "a_better": 31,
+     "p_exact": 1.0
+    },
+    "scorecard": {
+     "n": 96,
+     "mix": {
+      "buy": 13,
+      "hold": 3,
+      "sell": 80
+     },
+     "coverage": 0.96875,
+     "accuracy": 0.4375,
+     "accuracy_ci95": [
+      0.3229166666666667,
+      0.5520833333333334
+     ],
+     "baselines": {
+      "always_hold": 0.4583333333333333,
+      "always_buy": 0.3645833333333333,
+      "always_sell": 0.40625,
+      "perfect_sign": 0.7708333333333334
+     },
+     "vs_always_hold": {
+      "diff_pts": -2.0833333333333313,
+      "ci95": [
+       -15.651041666666666,
+       12.5
+      ]
+     },
+     "trades": {
+      "n": 93,
+      "direction_right": 49,
+      "direction_right_ci95": [
+       0.4263683964671289,
+       0.6252623076930667
+      ],
+      "reached_band": 40,
+      "reached_band_ci95": [
+       0.33423358533237524,
+       0.5315265838511162
+      ],
+      "mean_signed_return_pct": 2.8034839522636372,
+      "mean_signed_return_ci95": [
+       -1.543283224613215,
+       6.701308945426011
+      ]
+     },
+     "holds": {
+      "n": 3,
+      "inside_critical": 2,
+      "inside_critical_ci95": [
+       0.2076549551264879,
+       0.9385096847238394
+      ],
+      "all_weeks_inside_critical_share": 0.4583333333333333
+     },
+     "big_moves": {
+      "n": 52,
+      "caught": 30,
+      "missed_while_holding": 1,
+      "wrong_way": 33
+     },
+     "macro_f1": 0.30012820512820515,
+     "shuffled": {
+      "n_shuffle": 5000,
+      "accuracy": 0.40167916666666664,
+      "p_accuracy": 0.1821635672865427,
+      "caught_expected": 27.2304,
+      "p_caught": 0.1871625674865027
+     }
+    }
+   }
+  }
+ }
+}
